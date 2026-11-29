@@ -3,6 +3,12 @@ import { useEffect, useState } from "react";
 import { useCart } from "../context/CartContext.jsx";
 
 function ProductDetaills() {
+  const { addToCart } = useCart();
+  const handleAddToCart = (id) => {
+    addToCart(id);
+  };
+
+function ProductDetaills() {
   const { id } = useParams();
   const BASE_URL = import.meta.env.VITE_DJANGO_Base_URL;
   const [product, setProduct] = useState(null);
@@ -37,6 +43,14 @@ function ProductDetaills() {
   if (!product) {
     return <div>Product not found.</div>;
   }
+  const handleAddToCartClick = () => {
+    if (!localStorage.getItem("accessToken")) {
+      window.location.href = "/login";
+      return;
+    }
+    addToCart(product.id);
+    alert("Product added to cart!");
+  };
 
   return (
     <div className="min-h-screen bg-gray-100 flex justify-center items-center py-10">
@@ -56,7 +70,7 @@ function ProductDetaills() {
               £{product.price}
             </p>
             <p className="text-gray-600 mt-4">{product.description}</p>
-            <button onClick={() => addToCart(product.id)} className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
+            <button onClick={handleAddToCartClick} className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
               Add to Cart{" "}
               <img
                 src="https://img.icons8.com/emoji/48/shopping-cart-emoji.png"
