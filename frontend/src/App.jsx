@@ -13,14 +13,14 @@ function App() {
     <Router>
       <Navbar />
       <Routes>
-        <Route path="/" element={<ProductList />} />
-        <Route path="/product/:id" element={<ProductDetail />} />
-        <Route path="/cart" element={<Cartpage />} />
-        <Route element={<PrivateRoute />}>
-          <Route path="/checkout" element={<CheckoutPage />} />
+        <Route path="/" element={< ProductList />} />
+        <Route path="/product/:id" element={< ProductDetail />} />
+        <Route path="/cart" element={< Cartpage />} />
+        <Route element={< PrivateRoute />}>
+          <Route path="/checkout" element={< CheckoutPage />} />
         </Route>
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+        <Route path="/login" element={< Login />} />
+        <Route path="/signup" element={< Signup />} />
       </Routes>
     </Router>
   );
