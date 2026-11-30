@@ -8,13 +8,52 @@ shopping carts, and order creation.
 > application has integration issues listed below. The setup commands describe
 > the development environment; some flows are not yet functional.
 
-## Technology
+## Live links
+
+- **Live application:** Not provided. Add the deployed URL when available.
+- **Repository:** [github.com/Hamid-aa80/E-Shop](https://github.com/Hamid-aa80/E-Shop).
+- **Local admin:** [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)
+  (available only while the local backend is running).
+
+## Project purpose
+
+E-Shop is a work-in-progress full-stack storefront for browsing products and
+exploring account, cart, and checkout workflows using React and Django.
+
+## Target audience
+
+- Shoppers who want to browse products and manage a shopping cart.
+- Store administrators who need to maintain a product catalogue.
+- Developers learning from or contributing to the application.
+
+## User goals
+
+- Find products and inspect their details.
+- Create an account and sign in.
+- Manage cart quantities and submit an order when checkout is functional.
+
+## Business and site owner goals
+
+- Present a product catalogue online.
+- Maintain categories and products through an administrative interface.
+- Provide the foundation for a customer order workflow.
+
+## Technologies used
 
 - **Frontend:** React, React Router, Vite, Tailwind CSS
 - **Backend:** Django, Django REST Framework, Simple JWT
 - **Database:** PostgreSQL
+- **Runtime and deployment:** Python, Node.js, Gunicorn, WhiteNoise, and Heroku
+  classic buildpacks
+- **Quality tools:** Django's test runner and Oxlint
 
-## Features
+## Core features (brand experience)
+
+The storefront presents the E-Shop name in a shared navigation bar, with a
+product grid, product detail pages, and prominent cart and sign-in controls.
+Responsive layouts use Tailwind utility classes.
+
+## Features (application)
 
 - Browse products and view product details; list categories through the API.
 - Register an account and log in using JWT authentication.
@@ -22,6 +61,16 @@ shopping carts, and order creation.
 - Use a checkout form and an order API; order creation is currently broken (see
   [Known issues](#known-issues)).
 - Manage categories, products, users, and orders through Django admin.
+
+## Future features
+
+Possible improvements, not currently implemented or guaranteed:
+
+- Repair and test checkout and order creation.
+- Add a real payment integration and order history.
+- Add product search and filtering.
+- Improve cart authorization, validation, and error handling.
+- Add automated frontend and end-to-end tests.
 
 ## User stories
 
@@ -34,6 +83,33 @@ for limitations.
 - As a customer, I want to submit my delivery details and place an order.
 - As a store administrator, I want to manage categories and products in admin.
 
+## UX design and wireframes
+
+The current navigation follows this intended journey:
+
+```text
+Product list -> Product details -> Cart -> Checkout
+                    |               |
+                    +-> Login / signup
+```
+
+The catalogue uses a responsive card grid, while account and checkout pages
+use centered forms. No wireframe files are currently included in the repository;
+add links to the original designs here if they become available.
+
+## Implemented application screenshots
+
+![E-Shop Implemented - Screenshot](README-img/Screenshot.png)
+
+The referenced screenshot is not currently present in the repository. Add the
+file at that path or update the link to an available screenshot.
+
+## Color scheme
+
+The interface primarily uses Tailwind's white and gray backgrounds and text,
+blue action buttons, and red for some destructive actions and error messages.
+See the frontend components for the specific utility classes.
+
 ## Project structure
 
 ```text
@@ -45,7 +121,7 @@ frontend/
   components/    Additional frontend components
 ```
 
-## Local setup
+## Installation and usage
 
 ### Prerequisites
 
@@ -136,7 +212,7 @@ All routes below are prefixed with `/api/`. Cart and order routes require an
 
 These are the defined routes, not a guarantee that every flow currently works.
 
-## Database design
+## Database schema and ERD
 
 Django models define the PostgreSQL schema. Each model has a primary key; the
 main entities and relationships are:
@@ -155,6 +231,18 @@ main entities and relationships are:
 Foreign-key relationships use cascading deletion. The schema does not enforce
 one cart per user or one item per product in a cart. Product images are stored
 under the configured media directory, not in the database itself.
+
+```mermaid
+erDiagram
+    USER ||--o| USER_PROFILE : has
+    USER o|--o{ CART : owns
+    USER o|--o{ ORDER : places
+    CATEGORY ||--o{ PRODUCT : contains
+    CART ||--o{ CART_ITEM : contains
+    PRODUCT ||--o{ CART_ITEM : referenced_by
+    ORDER ||--o{ ORDER_ITEM : contains
+    PRODUCT ||--o{ ORDER_ITEM : referenced_by
+```
 
 ## Testing
 
@@ -183,6 +271,23 @@ For a manual smoke test, add a category and product in admin, check the
 storefront, register and log in, then try the cart. Checkout cannot currently
 complete an order.
 
+On the local setup used during development, the two registration tests passed,
+the frontend build completed, and lint completed with warnings. These checks do
+not establish that every feature or deployment works.
+
+## Development cycle (documented with commit evidence)
+
+The following commits illustrate the development history. Their generic commit
+messages limit how much intent can be inferred from them; the linked diffs show
+the actual changes.
+
+| Commit | Evidence |
+| --- | --- |
+| [6d500bb](https://github.com/Hamid-aa80/E-Shop/commit/6d500bb) | Initial tracked Django and frontend project files. |
+| [3caa3c8](https://github.com/Hamid-aa80/E-Shop/commit/3caa3c8) | Updated serializers and tests; added deployment files and requirements. |
+| [4cca012](https://github.com/Hamid-aa80/E-Shop/commit/4cca012) | Updated frontend integration, backend configuration, and tests. |
+| [66f54df](https://github.com/Hamid-aa80/E-Shop/commit/66f54df) | Added the initial store migration, Vite API proxy, and documentation updates. |
+
 ## Known issues
 
 - Ensure generated store migrations are included in version control before
@@ -196,7 +301,7 @@ complete an order.
   user's cart. Do not expose this application to untrusted users.
 - The Vite proxy covers `/api/` only, not uploaded `/media/` images.
 
-## Deployment and secrets
+## Heroku deployment
 
 The current Django settings use a hardcoded development secret and `DEBUG=True`.
 Production deployment, including Heroku, requires secure settings, a production
@@ -228,3 +333,36 @@ environment variables through the hosting provider instead. Vite variables
 prefixed with `VITE_` are included in browser code and must not contain secrets.
 Removing an environment file from Git tracking does not remove it from existing
 Git history. Rotate any credentials that have been committed.
+
+## Code separation and external-source attribution
+
+The `backend/` directory contains the Django API, models, and administration;
+`frontend/` contains the React UI, routing, and cart state. The API separates
+the two, although Django can also serve the built storefront. The frontend
+retains a Vite template README and template assets. The product detail page
+loads a shopping-cart icon from [Icons8](https://icons8.com/).
+
+Check licenses and attribution requirements before distributing third-party
+assets. The repository does not currently document the origin of every image
+or external code contribution; add source-specific acknowledgements when known.
+
+## Credits
+
+- [Django](https://www.djangoproject.com/) and
+  [Django REST Framework](https://www.django-rest-framework.org/)
+- [React](https://react.dev/), [React Router](https://reactrouter.com/),
+  [Vite](https://vite.dev/), and [Tailwind CSS](https://tailwindcss.com/)
+- [Simple JWT](https://django-rest-framework-simplejwt.readthedocs.io/),
+  [PostgreSQL](https://www.postgresql.org/), and
+  [Icons8](https://icons8.com/)
+
+## Disclaimer
+
+This project is under development and is not production-ready. It does not
+process payments, and the known security and checkout issues must be resolved
+before use with real customers or sensitive data.
+
+## Author
+
+Author details have not been provided. The repository is hosted under
+[Hamid-aa80](https://github.com/Hamid-aa80).
