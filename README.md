@@ -10,7 +10,7 @@ shopping carts, and order creation.
 
 ## Live links
 
-- **Live application:** Not provided. Add the deployed URL when available.
+- **Live application:**[https://e-shop-94afb17ebb6e.herokuapp.com/](https://e-shop-94afb17ebb6e.herokuapp.com/)
 - **Repository:** [github.com/Hamid-aa80/E-Shop](https://github.com/Hamid-aa80/E-Shop).
 - **Local admin:** [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)
   (available only while the local backend is running).
