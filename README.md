@@ -36,13 +36,13 @@ frontend/
 
 ### Backend
 
-From the repository root, create a virtual environment and install the
-dependencies. There is currently no pinned Python dependency manifest.
+From the repository root, create a virtual environment and install the pinned
+dependencies:
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install Django djangorestframework djangorestframework-simplejwt django-cors-headers "psycopg[binary]" Pillow
+python -m pip install -r requirements.txt
 ```
 
 Create `backend/.env` with your own PostgreSQL settings:
@@ -56,8 +56,8 @@ DB_PORT=5432
 ```
 
 The backend reads this file locally; existing environment variables take
-precedence. Once the backend startup issue below is fixed, generate and apply
-the missing store migrations, then start the server:
+precedence. Generate and apply the missing store migrations, then start the
+server:
 
 ```sh
 cd backend
@@ -117,10 +117,6 @@ These are the defined routes, not a guarantee that every flow currently works.
 
 ## Known issues
 
-- The backend views import `RegisterSerializer` and `UserSerializer` as
-  top-level classes, but the current serializer definitions are nested inside
-  `CartSerializer` and use a different name for the registration serializer.
-  This prevents the URL configuration from loading.
 - Store migrations are not included in the repository.
 - Frontend imports do not match several filenames, and
   `productDetaills.jsx` contains an incomplete nested component. These prevent
