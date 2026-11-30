@@ -6,9 +6,9 @@ function ProductList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const BASE_URL = import.meta.env.VITE_DJANGO_Base_URL;
+  const BASE_URL = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   useEffect(() => {
-    fetch(`${BASE_URL}/products/`)
+    fetch(`${BASE_URL}/api/products/`)
       .then((response) => {
         if (!response.ok) {
           throw new Error("failed to fetch products");
@@ -23,7 +23,7 @@ function ProductList() {
         setError(error.message);
         setLoading(false);
       });
-  }, []);
+  }, [BASE_URL]);
   if (loading) {
     return <div>Loading...</div>;
   }

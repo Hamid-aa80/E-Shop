@@ -4,18 +4,21 @@ import { authFetch, getAccessToken } from "../utils/auth";
 const CartContext = createContext();
 
 export const CartProvider = ({ children }) => {
-  const BASEURL = import.meta.env.VITE_DJANGO_BASE_URL;
+  const BASEURL = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   const [cartItems, setCartItems] = useState([]);
   const [total, setTotal] = useState(0);
 
   //Fetch Cart from BE
   const fetchCart = async () => {
+    if (!getAccessToken()) return;
+
     try {
-      const res = await authFetch(`${BASEURL}/cart/`);
-      
+      const res = await authFetch(`${BASEURL}/api/cart/`);
+      if (!res.ok) throw new Error(`Failed to fetch cart: ${res.status}`);
+
       const data = await res.json();
-      setCartItems(data.item || []);
-      setTotal(data.total || 0);
+      setCartItems(data.items);
+      setTotal(Number(data.total));
     } catch (error) {
       console.error("Failed to fetch cart:", error);
     }

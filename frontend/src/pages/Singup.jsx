@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 function Signup() {
-  const BASE = import.meta.env.VITE_DJANGO_BASE_URL;
+  const BASE = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   const [form, setForm] = useState({ username: "", password: "" });
   const [msg, setMsg] = useState("");
   const navigate = useNavigate();
@@ -10,8 +10,6 @@ function Signup() {
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
-
-  const handleSubmit = async (e) => {};
 
   const handleSubmit = async (e) => {
     e.preventDefault();

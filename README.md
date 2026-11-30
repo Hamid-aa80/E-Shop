@@ -5,9 +5,8 @@ It includes code for product browsing, account registration and JWT login,
 shopping carts, and order creation.
 
 > **Project status:** This is a work in progress, not production-ready. The
-> current backend and frontend have startup and integration issues listed below.
-> The setup commands describe the intended development environment; they will
-> not produce a working end-to-end app until those issues are addressed.
+> application has integration issues listed below. The setup commands describe
+> the development environment; some flows are not yet functional.
 
 ## Technology
 
@@ -80,11 +79,10 @@ npm ci
 npm run dev
 ```
 
-Vite prints the local URL when it starts. Frontend API configuration currently
-uses the case-sensitive variables `VITE_DJANGO_Base_URL`,
-`VITE_DJANGO_BASE_URL`, and `VITE_BASE_URL` inconsistently. Some requests append
-`/api` and others do not, so configuration alone cannot make every call work
-until those paths are made consistent.
+Vite prints the local URL when it starts. Set `VITE_DJANGO_BASE_URL` in
+`frontend/.env` to the backend origin (for example `http://127.0.0.1:8000`)
+when using the Vite development server. Configure Django CORS for that Vite
+origin. When unset, requests use the same origin as the storefront.
 
 Other frontend commands:
 
@@ -118,11 +116,7 @@ These are the defined routes, not a guarantee that every flow currently works.
 ## Known issues
 
 - Store migrations are not included in the repository.
-- Frontend imports do not match several filenames, and
-  `productDetaills.jsx` contains an incomplete nested component. These prevent
-  a reliable frontend build; checkout also imports a nonexistent `aothFetch`.
-- API URL variables and paths differ between frontend pages. CORS settings also
-  need to be configured correctly for the frontend origin.
+- CORS settings need to be configured correctly for a separate frontend origin.
 - Order creation references `request.usernt`, so the current checkout API
   fails. Payment options in the UI are not a payment integration.
 
@@ -131,6 +125,13 @@ These are the defined routes, not a guarantee that every flow currently works.
 The current Django settings use a hardcoded development secret and `DEBUG=True`.
 Production deployment, including Heroku, requires secure settings, a production
 database, static and media hosting, and resolution of the issues above.
+
+For the Heroku classic buildpacks, configure `heroku/nodejs` **before**
+`heroku/python`. The Node buildpack runs the root `heroku-postbuild` script to
+build the storefront; the Python buildpack then runs Django `collectstatic`.
+Make sure `DISABLE_COLLECTSTATIC` is not set. WhiteNoise serves the collected
+assets, and Django serves the storefront at `/` and its client-side routes.
+The deployment must also configure the existing backend database variables.
 
 Keep local `.env` files out of Git and deployment builds. Configure production
 environment variables through the hosting provider instead. Vite variables

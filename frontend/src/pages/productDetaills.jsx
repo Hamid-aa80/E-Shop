@@ -3,14 +3,8 @@ import { useEffect, useState } from "react";
 import { useCart } from "../context/CartContext.jsx";
 
 function ProductDetaills() {
-  const { addToCart } = useCart();
-  const handleAddToCart = (id) => {
-    addToCart(id);
-  };
-
-function ProductDetaills() {
   const { id } = useParams();
-  const BASE_URL = import.meta.env.VITE_DJANGO_Base_URL;
+  const BASE_URL = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -29,7 +23,7 @@ function ProductDetaills() {
         setLoading(false);
       })
       .catch((err) => {
-        setError(error.message);
+        setError(err.message);
         setLoading(false);
       });
   }, [id, BASE_URL]);
@@ -44,11 +38,11 @@ function ProductDetaills() {
     return <div>Product not found.</div>;
   }
   const handleAddToCartClick = () => {
-    if (!localStorage.getItem("accessToken")) {
+    if (!localStorage.getItem("access_Token")) {
       window.location.href = "/login";
       return;
     }
-    addToCart(product.id);
+    addToCart(product);
     alert("Product added to cart!");
   };
 

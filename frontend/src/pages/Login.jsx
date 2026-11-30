@@ -3,17 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { saveToken } from "../utils/auth";
 
 function Login() {
-  const BASE = import.meta.env.VITE_DJANGO_BASE_URL;
+  const BASE = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   const [form, setForm] = useState({ username: "", password: "" });
   const [msg, setMsg] = useState("");
   const navigate = useNavigate();
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = async (e) => {
-    
   };
 
   const handleSubmit = async (e) => {
@@ -72,6 +68,7 @@ function Login() {
           Don't have an account? {""}
           <a href="/signup" className="text-blue-600 hover:underline">Sign up</a>
         </div>
+      </div>
     </div>
   );
 }

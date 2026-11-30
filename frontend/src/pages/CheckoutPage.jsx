@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { aothFetch } from "../utils/auth";
+import { authFetch } from "../utils/auth";
 import { useCart } from "../context/CartContext";
 
 function CheckoutPage() {
-  const BASEURL = import.meta.env.VITE_BASE_URL;
+  const BASEURL = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   const navigate = useNavigate();
   const { clearCart, cart } = useCart();
 
@@ -30,7 +30,7 @@ function CheckoutPage() {
     setLoading(true);
     setMessage("");
     try {
-      const res = await aothFetch(`${BASEURL}/api/orders/create`, {
+      const res = await authFetch(`${BASEURL}/api/orders/create/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 function Cartpage() {
   const { cartItems, total, removeFromCart, updateQuantity } = useCart();
-  const BASEURL = import.meta.env.VITE_DJANGO_Base_URL;
+  const BASEURL = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   console.log("cartItems", cartItems);
 
   return (

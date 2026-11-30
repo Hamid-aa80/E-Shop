@@ -1,5 +1,27 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
+
+
+class StorefrontTests(SimpleTestCase):
+    def test_storefront_routes_serve_frontend_without_masking_api_404s(self):
+        with TemporaryDirectory() as directory:
+            Path(directory, 'index.html').write_text('<div id="root"></div>')
+            templates = [{
+                'BACKEND': 'django.template.backends.django.DjangoTemplates',
+                'DIRS': [directory],
+                'APP_DIRS': True,
+            }]
+            with override_settings(TEMPLATES=templates):
+                for path in ('/', '/login', '/signup', '/cart', '/checkout', '/product/1'):
+                    with self.subTest(path=path):
+                        response = self.client.get(path)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertContains(response, '<div id="root"></div>')
+                self.assertEqual(self.client.get('/api/missing/').status_code, 404)
+                self.assertEqual(self.client.get('/unknown/').status_code, 404)
 
 
 class RegistrationTests(TestCase):

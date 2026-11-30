@@ -1,10 +1,10 @@
 import { BrowserRouter as Router, Route, Routes } from "react-router-dom";
-import ProductList from "./pages/ProductList";
-import ProductDetail from "./pages/ProductDetail";
+import ProductList from "./pages/productList";
+import ProductDetail from "./pages/productDetaills";
 import Navbar from "./components/Navbar";
 import Cartpage from "./pages/Cartpage";
 import CheckoutPage from "./pages/CheckoutPage";
-import PrivateRoute from "./components/PrivateRoute";
+import PrivateRoute from "./components/privateRouter";
 import Login from "./pages/Login";
 import Signup from "./pages/Singup";
 

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
-import { clearToken, getAccessToken } from "../context/CartContext.jsx";
+import { clearToken, getAccessToken } from "../utils/auth";
 
 function Navbar() {
   const { cartItems } = useCart();
