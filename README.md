@@ -12,8 +12,10 @@ shopping carts, and order creation.
 
 - **Live application:**[https://e-shop-94afb17ebb6e.herokuapp.com/](https://e-shop-94afb17ebb6e.herokuapp.com/)
 - **Repository:** [github.com/Hamid-aa80/E-Shop](https://github.com/Hamid-aa80/E-Shop).
-- **Local admin:** [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)
+- *Local admi*n:** [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)
   (available only while the local backend is running).
+- *Herokuapp admi*n:** [https://e-shop-94afb17ebb6e.herokuapp.com/admin/login/?next=/admin/store/product/]https://e-shop-94afb17ebb6e.herokuapp.com/admin/login/?next=/admin/store/product/
+
 
 ## Project purpose
 
