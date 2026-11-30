@@ -14,6 +14,9 @@ from pathlib import Path
 import os
 from datetime import timedelta
 
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -103,6 +106,11 @@ DATABASES = {
         'PORT': os.getenv('DB_PORT'),
     }
 }
+
+if 'DATABASE_URL' in os.environ:
+    if not os.environ['DATABASE_URL']:
+        raise ImproperlyConfigured('DATABASE_URL must not be empty.')
+    DATABASES['default'] = dj_database_url.parse(os.environ['DATABASE_URL'])
 
 
 # Password validation

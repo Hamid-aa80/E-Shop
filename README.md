@@ -316,9 +316,11 @@ The deployment must also configure the existing backend database variables.
 
 A deployment workflow, after addressing the production issues above:
 
-1. Provision a PostgreSQL database and configure `DB_NAME`, `DB_USER`,
-   `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` in the hosting provider. The current
-   settings do not read `DATABASE_URL` automatically.
+1. Provision and attach a PostgreSQL database. The application uses
+   `DATABASE_URL` when present (as set by Heroku Postgres); otherwise configure
+   `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`. An empty
+   `DATABASE_URL` is an error. Verify that a database is attached before
+   deploying; the application cannot use your local PostgreSQL server on Heroku.
 2. Ensure the store migrations are generated and included in the deployed
    source. Configure the Node and Python buildpacks in the order above, then
    deploy the source.
