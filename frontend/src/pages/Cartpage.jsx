@@ -19,10 +19,10 @@ function Cartpage() {
               className="flex items-center justify-between mb-4"
             >
               <div className="flex items-center gap-4">
-                {item.product && (
+                {item.product_image && (
                   <img
-                    src={`${BASEURL}${item.product_image}`}
-                    alt={item.product.product_image}
+                    src={item.product_image.startsWith("http") ? item.product_image : `${BASEURL}${item.product_image}`}
+                    alt={item.product_name}
                     className="w-20 h-20 object-cover rounded"
                   />
                 )}
@@ -32,7 +32,6 @@ function Cartpage() {
                 <p className="text-gray-600">${item.product_price}</p>
               </div>
               <div className="flex items-center gap-3">
-                ,
                 <button
                   className="bg-gray-300 px-3 py-1 rounded"
                   onClick={() => updateQuantity(item.id, item.quantity - 1)}

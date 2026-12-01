@@ -38,15 +38,28 @@ function Navbar() {
       </div>
       <Link
         to="/cart"
-        className="text-gray-800 hover:text-gray-600 font-medium"
+        className="relative inline-flex items-center gap-2 text-gray-800 hover:text-gray-600 font-medium"
       >
+        <svg
+          aria-hidden="true"
+          className="h-6 w-6"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2"
+          viewBox="0 0 24 24"
+        >
+          <path d="M3 3h2l2.4 11.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6" />
+          <circle cx="10" cy="20" r="1" />
+          <circle cx="18" cy="20" r="1" />
+        </svg>
         Cart
-        {cartCount > 0 &&
-          ` (
-          <span className='absolute -top-2 -right-3 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center'>
+        {cartCount > 0 && (
+          <span className="absolute -top-2 -right-3 bg-red-500 text-white text-xs font-bold rounded-full h-5 min-w-5 px-1 flex items-center justify-center">
             {cartCount}
           </span>
-          )`}
+        )}
       </Link>
       {isLoggedIn && (
         <button
