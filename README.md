@@ -10,11 +10,11 @@ shopping carts, and order creation.
 
 ## Live links
 
-- **Live application:**[https://e-shop-94afb17ebb6e.herokuapp.com/](https://e-shop-94afb17ebb6e.herokuapp.com/)
+- **Live application:** [https://e-shop-94afb17ebb6e.herokuapp.com/](https://e-shop-94afb17ebb6e.herokuapp.com/)
 - **Repository:** [github.com/Hamid-aa80/E-Shop](https://github.com/Hamid-aa80/E-Shop).
-- *Local admi*n:** [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)
+- **Local admin:** [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)
   (available only while the local backend is running).
-- *Herokuapp admi*n:** [https://e-shop-94afb17ebb6e.herokuapp.com/admin/login/?next=/admin/store/product/]https://e-shop-94afb17ebb6e.herokuapp.com/admin/login/?next=/admin/store/product/
+- **Heroku app admin:** [https://e-shop-94afb17ebb6e.herokuapp.com/admin/login/?next=/admin/store/product/](https://e-shop-94afb17ebb6e.herokuapp.com/admin/login/?next=/admin/store/product/)
 
 
 ## Project purpose
@@ -45,6 +45,7 @@ exploring account, cart, and checkout workflows using React and Django.
 - **Frontend:** React, React Router, Vite, Tailwind CSS
 - **Backend:** Django, Django REST Framework, Simple JWT
 - **Database:** PostgreSQL
+- **Database configuration:** dj-database-url and psycopg
 - **Runtime and deployment:** Python, Node.js, Gunicorn, WhiteNoise, and Heroku
   classic buildpacks
 - **Quality tools:** Django's test runner and Oxlint
@@ -169,6 +170,21 @@ admin at [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/). Once
 the server is running, sign in with a superuser account, create a category,
 and then add products to it. Product images are optional.
 
+### Adding products
+
+1. Sign in to the local or Heroku Django admin with a superuser account.
+2. Under **Categories**, add a category with a unique name and slug.
+3. Under **Products**, choose the category and enter the product name and
+   price. Description and image are optional. Save the product.
+4. Open the storefront or the corresponding `/api/products/` endpoint to
+   confirm the product appears. The product API currently only supports
+   reading products; product creation is through Django admin.
+
+The local database and the Heroku database are separate. Products, accounts,
+and uploaded images created locally are not automatically copied to Heroku.
+The Heroku database needs its own superuser; see
+[Heroku deployment](#heroku-deployment).
+
 ### Frontend
 
 In another terminal:
@@ -180,7 +196,7 @@ npm run dev
 ```
 
 Vite prints the local URL when it starts. By default, its development server
-proxies `/api/` requests to Django at `http://127.0.0.1:8000`. To use a
+proxies `/api/` and `/media/` requests to Django at `http://127.0.0.1:8000`. To use a
 different backend, set `VITE_DJANGO_BASE_URL` in `frontend/.env` to its origin
 without `/api` (for example `http://127.0.0.1:8000`) and configure Django CORS
 for the Vite origin. When unset, requests use the same origin as the storefront.
@@ -261,6 +277,9 @@ permission to create it. The existing tests cover storefront routes and
 registration, including password hashing and mismatched passwords; they do not
 cover the complete shopping and checkout flow.
 
+Database configuration tests also cover `DATABASE_URL` precedence, rejection
+of an empty URL, and the individual `DB_*` settings fallback.
+
 For frontend checks:
 
 ```sh
@@ -289,6 +308,7 @@ the actual changes.
 | [3caa3c8](https://github.com/Hamid-aa80/E-Shop/commit/3caa3c8) | Updated serializers and tests; added deployment files and requirements. |
 | [4cca012](https://github.com/Hamid-aa80/E-Shop/commit/4cca012) | Updated frontend integration, backend configuration, and tests. |
 | [66f54df](https://github.com/Hamid-aa80/E-Shop/commit/66f54df) | Added the initial store migration, Vite API proxy, and documentation updates. |
+| [9ce26ba](https://github.com/Hamid-aa80/E-Shop/commit/9ce26ba) | Added Heroku `DATABASE_URL` support and database configuration tests. |
 
 ## Known issues
 
@@ -301,7 +321,12 @@ the actual changes.
   fails. Payment options in the UI are not a payment integration.
 - Cart update and removal endpoints do not restrict items to the requesting
   user's cart. Do not expose this application to untrusted users.
-- The Vite proxy covers `/api/` only, not uploaded `/media/` images.
+- Heroku's dyno filesystem is ephemeral and not shared across dynos. Uploaded
+  product images need persistent media storage and appropriate serving
+  configuration; adding files to a dyno is not a permanent solution.
+
+The Vite proxy now covers both `/api/` and uploaded `/media/` images during
+local development.
 
 ## Heroku deployment
 
@@ -332,11 +357,62 @@ A deployment workflow, after addressing the production issues above:
 4. Verify the storefront, API, admin login, and media hosting. The `Procfile`
    starts Gunicorn for the web process.
 
+### Heroku commands
+
+After installing the Heroku CLI and logging in, verify the database attachment
+and apply migrations:
+
+```sh
+heroku addons -a e-shop
+heroku pg:info -a e-shop
+heroku run python backend/manage.py migrate -a e-shop
+```
+
+If the Heroku database has no admin account, create one interactively:
+
+```sh
+heroku run python backend/manage.py createsuperuser -a e-shop
+```
+
+To deploy committed changes using Heroku Git, configure the remote and push
+the branch. If the Heroku app also deploys from GitHub, push the same changes
+to the configured GitHub branch so a later deployment does not restore older
+code:
+
+```sh
+heroku git:remote -a e-shop
+git push origin main
+git push heroku main
+```
+
+Run the migration command above after deploying changes that include
+migrations. A newly provisioned database starts empty; add categories and
+products through the Heroku admin or arrange a separate data migration.
+Heroku Postgres plans can incur charges; confirm the current price before
+provisioning.
+
 Keep local `.env` files out of Git and deployment builds. Configure production
 environment variables through the hosting provider instead. Vite variables
 prefixed with `VITE_` are included in browser code and must not contain secrets.
 Removing an environment file from Git tracking does not remove it from existing
 Git history. Rotate any credentials that have been committed.
+
+## Troubleshooting
+
+- **Product API returns HTTP 500:** Check `heroku logs --tail -a e-shop`, confirm
+  the intended revision is deployed, the PostgreSQL add-on is attached, and
+  migrations have run. Do not share logs or configuration output containing
+  credentials.
+- **The storefront has no products:** Check `/api/products/` on the same host.
+  An empty list means that database has no products; add them in that
+  environment's admin.
+- **Local frontend cannot reach the API:** Start Django and Vite, check the
+  backend URL or Vite proxy configuration, and restart Vite after changing
+  its environment variables.
+- **`git add .` fails on a nested repository:** A separate Git repository
+  inside the project may not have a commit checked out. Stage the intended
+  files explicitly rather than adding that directory. Do not delete the
+  nested repository without checking whether it contains needed work.
 
 ## Code separation and external-source attribution
 
