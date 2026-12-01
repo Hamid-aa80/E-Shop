@@ -9,14 +9,14 @@ import Login from "./pages/Login";
 import Signup from "./pages/Singup";
 
 function App() {
-  return (
+ return (
     <Router>
       <Navbar />
       <Routes>
         <Route path="/" element={< ProductList />} />
         <Route path="/product/:id" element={< ProductDetail />} />
         <Route path="/cart" element={< Cartpage />} />
-        <Route element={< PrivateRoute />}>
+        <Route element={< PrivateRoute /> }/>
           <Route path="/checkout" element={< CheckoutPage />} />
         </Route>
         <Route path="/login" element={< Login />} />
@@ -24,6 +24,8 @@ function App() {
       </Routes>
     </Router>
   );
+   
 }
+ 
 
 export default App;
