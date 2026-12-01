@@ -253,13 +253,13 @@ under the configured media directory, not in the database itself.
 ```mermaid
 erDiagram
     USER ||--o| USER_PROFILE : has
-    USER o|--o{ CART : owns
-    USER o|--o{ ORDER : places
-    CATEGORY ||--o{ PRODUCT : contains
-    CART ||--o{ CART_ITEM : contains
-    PRODUCT ||--o{ CART_ITEM : referenced_by
-    ORDER ||--o{ ORDER_ITEM : contains
-    PRODUCT ||--o{ ORDER_ITEM : referenced_by
+    USER o|--o{ CART : owns }
+    USER o|--o{ ORDER : places }
+    CATEGORY ||--o{ PRODUCT : contains }
+    CART ||--o{ CART_ITEM : contains }
+    PRODUCT ||--o{ CART_ITEM : referenced_by }
+    ORDER ||--o{ ORDER_ITEM : contains }
+    PRODUCT ||--o{ ORDER_ITEM : referenced_by }
 ```
 
 ## Testing
