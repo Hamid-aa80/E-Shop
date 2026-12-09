@@ -22,7 +22,7 @@ class PaymentProviderError(Exception):
 
 def payment_configuration_status():
     required_settings = {
-        'stripe': ('STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'),
+        'stripe': ('STRIPE_SECRET_KEY',),
         'paypal': ('PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'),
     }
     return {

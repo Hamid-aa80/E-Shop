@@ -119,7 +119,7 @@ class OrderWorkflowTests(TestCase):
         self.assertFalse(response.json()['stripe']['configured'])
         self.assertEqual(
             response.json()['stripe']['missing_settings'],
-            ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
+            ['STRIPE_SECRET_KEY'],
         )
         self.assertFalse(response.json()['paypal']['configured'])
         self.assertEqual(

@@ -339,7 +339,8 @@ The current Django settings use a hardcoded development secret and `DEBUG=True`.
 Production deployment, including Heroku, requires secure settings, a production
 database, static and media hosting, and resolution of the issues above. Payment
 credentials must be configured as server-side environment variables (never
-`VITE_` variables): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+`VITE_` variables): `STRIPE_SECRET_KEY` (required for card payments),
+`STRIPE_WEBHOOK_SECRET` (optional; enables webhook reconciliation),
 `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_API_BASE_URL`,
 and `FRONTEND_URL`. Payments are charged in USD. Use
 `https://api-m.sandbox.paypal.com` for PayPal sandbox, and configure the Stripe
