@@ -16,5 +16,9 @@ urlpatterns = [
     path('orders/create/', views.create_order), 
     path('orders/', views.order_history),
     path('orders/<int:pk>/cancel/', views.cancel_order),
+    path('orders/<int:pk>/payment/stripe/confirm/', views.confirm_stripe_payment),
+    path('orders/<int:pk>/payment/paypal/capture/', views.capture_paypal_payment),
+    path('payments/configuration/', views.payment_configuration),
+    path('payments/stripe/webhook/', views.stripe_webhook),
 ]
 

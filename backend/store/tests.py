@@ -106,7 +106,53 @@ class OrderWorkflowTests(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
 
-    def test_checkout_saves_payment_and_delivery_details_and_clears_cart(self):
+    @patch.dict(os.environ, {
+        'STRIPE_SECRET_KEY': '',
+        'STRIPE_WEBHOOK_SECRET': '',
+        'PAYPAL_CLIENT_ID': '',
+        'PAYPAL_CLIENT_SECRET': '',
+    })
+    def test_payment_configuration_reports_missing_settings_without_secrets(self):
+        response = self.client.get('/api/payments/configuration/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()['stripe']['configured'])
+        self.assertEqual(
+            response.json()['stripe']['missing_settings'],
+            ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
+        )
+        self.assertFalse(response.json()['paypal']['configured'])
+        self.assertEqual(
+            response.json()['paypal']['missing_settings'],
+            ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'],
+        )
+
+    @patch.dict(os.environ, {
+        'STRIPE_SECRET_KEY': '',
+        'STRIPE_WEBHOOK_SECRET': '',
+        'PAYPAL_CLIENT_ID': '',
+        'PAYPAL_CLIENT_SECRET': '',
+    })
+    def test_incomplete_paypal_configuration_does_not_create_order_or_clear_cart(self):
+        response = self.client.post('/api/orders/create/', {
+            'name': 'Customer',
+            'address': '12 Main Street',
+            'phone': '5551234567',
+            'payment_method': 'PayPal',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('PAYPAL_CLIENT_ID', response.json()['error'])
+        self.assertIn('PAYPAL_CLIENT_SECRET', response.json()['error'])
+        self.assertFalse(Order.objects.exists())
+        self.assertTrue(self.cart.items.exists())
+
+    @patch('store.views.create_paypal_checkout')
+    def test_checkout_saves_payment_and_delivery_details_and_clears_cart(self, create_payment):
+        create_payment.return_value = {
+            'id': 'paypal-order-1',
+            'links': [{'rel': 'payer-action', 'href': 'https://paypal.test/approve'}],
+        }
         response = self.client.post('/api/orders/create/', {
             'name': 'Customer',
             'address': '12 Main Street',
@@ -119,10 +165,69 @@ class OrderWorkflowTests(TestCase):
         self.assertEqual(order.user, self.user)
         self.assertEqual(order.total_amount, 25)
         self.assertEqual(order.payment_method, Order.PaymentMethod.PAYPAL)
+        self.assertEqual(order.payment_reference, 'paypal-order-1')
         self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
         self.assertEqual(order.address, '12 Main Street')
         self.assertEqual(order.orderitem_set.get().quantity, 2)
         self.assertFalse(self.cart.items.exists())
+        self.assertEqual(response.json()['checkout_url'], 'https://paypal.test/approve')
+
+    @patch('store.views.get_stripe_checkout')
+    @patch('store.views.create_stripe_checkout')
+    def test_card_checkout_redirects_and_confirms_the_provider_payment(
+        self,
+        create_payment,
+        get_payment,
+    ):
+        create_payment.return_value = {
+            'id': 'stripe-session-1',
+            'url': 'https://stripe.test/checkout',
+        }
+        created = self.client.post('/api/orders/create/', {
+            'name': 'Customer',
+            'address': '12 Main Street',
+            'phone': '5551234567',
+            'payment_method': 'CreditCard',
+        }, format='json')
+        self.assertEqual(created.status_code, 201)
+        order_id = created.json()['order_id']
+        self.assertEqual(created.json()['checkout_url'], 'https://stripe.test/checkout')
+
+        get_payment.return_value = {
+            'client_reference_id': str(order_id),
+            'metadata': {'order_id': str(order_id)},
+            'amount_total': 2500,
+            'currency': 'usd',
+            'payment_status': 'paid',
+        }
+        confirmed = self.client.get(
+            f'/api/orders/{order_id}/payment/stripe/confirm/',
+            {'session_id': 'stripe-session-1'},
+        )
+
+        self.assertEqual(confirmed.status_code, 200)
+        self.assertEqual(confirmed.json()['payment_status'], Order.PaymentStatus.PAID)
+
+    @patch('store.views.capture_paypal_order')
+    def test_paypal_return_captures_the_approved_order(self, capture_payment):
+        order = Order.objects.create(
+            user=self.user,
+            total_amount='25.00',
+            name='Customer',
+            address='12 Main Street',
+            phone='5551234567',
+            payment_method=Order.PaymentMethod.PAYPAL,
+            payment_reference='paypal-order-1',
+        )
+        capture_payment.return_value = 'paypal-capture-1'
+
+        response = self.client.post(f'/api/orders/{order.id}/payment/paypal/capture/')
+
+        self.assertEqual(response.status_code, 200)
+        capture_payment.assert_called_once()
+        self.assertEqual(response.json()['payment_status'], Order.PaymentStatus.PAID)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_capture_reference, 'paypal-capture-1')
 
     def test_order_history_and_cancellation_are_scoped_to_the_customer(self):
         order = Order.objects.create(
@@ -172,6 +277,55 @@ class OrderWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 409)
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.PLACED)
+
+    @patch('store.views.refund_stripe_order')
+    def test_cancelling_paid_card_order_refunds_payment_first(self, refund_payment):
+        order = Order.objects.create(
+            user=self.user,
+            total_amount='25.00',
+            name='Customer',
+            address='12 Main Street',
+            phone='5551234567',
+            payment_method=Order.PaymentMethod.CARD,
+            payment_status=Order.PaymentStatus.PAID,
+            payment_reference='stripe-session-1',
+        )
+
+        response = self.client.post(f'/api/orders/{order.id}/cancel/')
+
+        self.assertEqual(response.status_code, 200)
+        refund_payment.assert_called_once()
+        self.assertEqual(response.json()['payment_status'], Order.PaymentStatus.REFUNDED)
+
+    @patch('store.views.verify_stripe_webhook')
+    def test_stripe_webhook_marks_matching_paid_order(self, verify_webhook):
+        order = Order.objects.create(
+            user=self.user,
+            total_amount='25.00',
+            name='Customer',
+            address='12 Main Street',
+            phone='5551234567',
+            payment_method=Order.PaymentMethod.CARD,
+            payment_reference='stripe-session-1',
+        )
+        verify_webhook.return_value = {
+            'type': 'checkout.session.completed',
+            'data': {
+                'object': {
+                    'id': 'stripe-session-1',
+                    'metadata': {'order_id': str(order.id)},
+                    'amount_total': 2500,
+                    'currency': 'usd',
+                    'payment_status': 'paid',
+                },
+            },
+        }
+
+        response = self.client.post('/api/payments/stripe/webhook/', data='{}', content_type='application/json')
+
+        self.assertEqual(response.status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
 
     def test_invalid_payment_method_does_not_create_order(self):
         response = self.client.post('/api/orders/create/', {

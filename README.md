@@ -61,16 +61,15 @@ Responsive layouts use Tailwind utility classes.
 - Browse products and view product details; list categories through the API.
 - Register an account and log in using JWT authentication.
 - Add products to a cart, change quantities, and remove items when signed in.
-- Place orders with delivery details and a selected payment method; view order
-  activity and cancel an order within 24 hours.
+- Place orders with delivery details and pay by cash on delivery, hosted Stripe
+  Checkout, or PayPal; view order activity and cancel an order within 24 hours.
 - Manage categories, products, users, and orders through Django admin.
 
 ## Future features
 
 Possible improvements, not currently implemented or guaranteed:
 
-- Add a real card/PayPal payment integration; current online methods record a
-  preference but do not process a charge.
+- Add provider webhooks for PayPal payment reconciliation.
 - Add product search and filtering.
 - Improve cart authorization, validation, and error handling.
 - Add automated frontend and end-to-end tests.
@@ -229,6 +228,10 @@ All routes below are prefixed with `/api/`. Cart and order routes require an
 | POST | `orders/create/` | Create an order from the cart and delivery details |
 | GET | `orders/` | List the authenticated customer's order activity |
 | POST | `orders/<id>/cancel/` | Cancel the customer's order within 24 hours |
+| GET | `orders/<id>/payment/stripe/confirm/` | Verify a Stripe Checkout payment |
+| POST | `orders/<id>/payment/paypal/capture/` | Capture an approved PayPal payment |
+| GET | `payments/configuration/` | Report which online payment settings are incomplete |
+| POST | `payments/stripe/webhook/` | Receive verified Stripe Checkout events |
 
 These are the defined routes, not a guarantee that every flow currently works.
 
@@ -245,7 +248,7 @@ main entities and relationships are:
 | `Product` | Belongs to a category; name, optional description and image, decimal price, and creation time. |
 | `Cart` | Optional user and creation time; its total is calculated from its items. |
 | `CartItem` | Belongs to a cart and product; stores a quantity. Subtotal is product price multiplied by quantity. |
-| `Order` | Optional user, delivery details, payment preference/status, order status, creation and cancellation times, and stored total amount. |
+| `Order` | Optional user, delivery details, payment method/status and provider references, order status, creation/cancellation times, and stored total amount. |
 | `OrderItem` | Belongs to an order and product; stores quantity and price. |
 
 Foreign-key relationships use cascading deletion. The schema does not enforce
@@ -275,9 +278,9 @@ python manage.py test store
 ```
 
 Django's test runner uses a separate test database; the PostgreSQL user needs
-permission to create it. The existing tests cover storefront routes and
-registration, including password hashing and mismatched passwords; they do not
-cover the complete shopping and checkout flow.
+permission to create it. Tests cover storefront routes, registration, checkout
+order creation, mocked provider checkout/confirmation, customer-scoped order
+history, and the 24-hour cancellation and refund paths.
 
 Database configuration tests also cover `DATABASE_URL` precedence, rejection
 of an empty URL, and the individual `DB_*` settings fallback.
@@ -293,12 +296,11 @@ npm run build
 For a manual smoke test, add a category and product in admin, check the
 storefront, register and log in, then place an order. Confirm that it appears
 under **Your orders**, can be cancelled during the first 24 hours, and is
-customer-scoped. Card and PayPal selections are saved as payment preferences;
-no online payment gateway is configured.
+customer-scoped. Test card and PayPal flows with provider sandbox credentials
+before configuring live credentials.
 
-On the local setup used during development, the two registration tests passed,
-the frontend build completed, and lint completed with warnings. These checks do
-not establish that every feature or deployment works.
+Provider tests mock external APIs; they do not establish that live provider
+accounts, webhooks, or credentials are configured correctly.
 
 ## Development cycle (documented with commit evidence)
 
@@ -321,8 +323,7 @@ the actual changes.
 - CORS is misconfigured: `CORS_ALLOW_ALL_ORIGINS` is a nonempty list rather
   than a boolean, which currently allows all origins. Configure an explicit
   allowlist before using a separate frontend origin in production.
-- Card and PayPal options record the customer's selection but do not charge;
-  configure a payment provider before accepting online payments.
+- Configure payment provider credentials before accepting online payments.
 - Cart update and removal endpoints do not restrict items to the requesting
   user's cart. Do not expose this application to untrusted users.
 - Heroku's dyno filesystem is ephemeral and not shared across dynos. Uploaded
@@ -336,7 +337,15 @@ local development.
 
 The current Django settings use a hardcoded development secret and `DEBUG=True`.
 Production deployment, including Heroku, requires secure settings, a production
-database, static and media hosting, and resolution of the issues above.
+database, static and media hosting, and resolution of the issues above. Payment
+credentials must be configured as server-side environment variables (never
+`VITE_` variables): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+`PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_API_BASE_URL`,
+and `FRONTEND_URL`. Payments are charged in USD. Use
+`https://api-m.sandbox.paypal.com` for PayPal sandbox, and configure the Stripe
+webhook to send `checkout.session.completed` and
+`checkout.session.async_payment_succeeded` to `/api/payments/stripe/webhook/`.
+Stripe and PayPal credentials are not included in the repository.
 
 For the Heroku classic buildpacks, configure `heroku/nodejs` **before**
 `heroku/python`. The Node buildpack runs the root `heroku-postbuild` script to
@@ -442,9 +451,11 @@ or external code contribution; add source-specific acknowledgements when known.
 
 ## Disclaimer
 
-This project is under development and is not production-ready. It does not
-process payments, and the known security and checkout issues must be resolved
-before use with real customers or sensitive data.
+This project is under development and is not production-ready. Card and PayPal
+payments use hosted provider checkout and require valid server-side credentials;
+test with provider sandboxes before enabling live charges. The known security
+and deployment issues must be resolved before use with real customers or
+sensitive data.
 
 ## Author
 

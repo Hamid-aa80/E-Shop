@@ -24,8 +24,54 @@ function OrderHistoryPage() {
   }, [BASEURL]);
 
   useEffect(() => {
-    loadOrders();
-  }, [loadOrders]);
+    const query = new URLSearchParams(location.search);
+    const payment = query.get("payment");
+    const orderId = query.get("order_id");
+    const sessionId = query.get("session_id");
+
+    const finishPayment = async () => {
+      try {
+        if (payment === "cancelled") {
+          setMessage("Payment was cancelled. Your order remains unpaid.");
+          await loadOrders();
+          return;
+        }
+        if (!orderId || !/^\d+$/.test(orderId)) {
+          await loadOrders();
+          return;
+        }
+
+        let response;
+        if (payment === "stripe" && sessionId) {
+          response = await authFetch(
+            `${BASEURL}/api/orders/${orderId}/payment/stripe/confirm/?session_id=${encodeURIComponent(sessionId)}`,
+          );
+        } else if (payment === "paypal") {
+          response = await authFetch(
+            `${BASEURL}/api/orders/${orderId}/payment/paypal/capture/`,
+            { method: "POST" },
+          );
+        } else {
+          await loadOrders();
+          return;
+        }
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to confirm payment.");
+        setMessage(
+          data.payment_status === "paid"
+            ? `Payment for order #${orderId} completed.`
+            : `Payment for order #${orderId} is still pending.`,
+        );
+        await loadOrders();
+      } catch (paymentError) {
+        setError(paymentError.message || "Unable to confirm payment.");
+        await loadOrders();
+      }
+    };
+
+    finishPayment();
+  }, [BASEURL, loadOrders, location.search]);
 
   const cancelOrder = async (orderId) => {
     setCancellingOrder(orderId);
@@ -117,7 +163,13 @@ function OrderHistoryPage() {
                         ? "Credit or debit card"
                         : "PayPal"}
                     {" — "}
-                    {order.payment_status === "paid" ? "Paid" : "Payment pending"}
+                    {order.payment_status === "paid"
+                      ? "Paid"
+                      : order.payment_status === "refunded"
+                        ? "Refunded"
+                        : order.payment_method === "COD"
+                          ? "Due on delivery"
+                          : "Payment pending"}
                   </dd>
                 </div>
                 <div>

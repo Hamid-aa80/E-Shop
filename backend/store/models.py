@@ -38,6 +38,7 @@ class Order(models.Model):
     class PaymentStatus(models.TextChoices):
         PENDING = 'pending', 'Pending'
         PAID = 'paid', 'Paid'
+        REFUNDED = 'refunded', 'Refunded'
 
     user = models.ForeignKey(User, on_delete=models.CASCADE,null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -55,6 +56,8 @@ class Order(models.Model):
         choices=PaymentStatus.choices,
         default=PaymentStatus.PENDING,
     )
+    payment_reference = models.CharField(max_length=255, blank=True)
+    payment_capture_reference = models.CharField(max_length=255, blank=True)
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
