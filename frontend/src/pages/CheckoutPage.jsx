@@ -196,7 +196,7 @@ function CheckoutPage() {
                     {provider && !paymentSetup?.[provider]?.configured
                       ? " (settings incomplete)"
                       : ""}
-                    {value === "CreditCard" && (
+                    {value === "CreditCard" && paymentSetup?.stripe?.test_mode && (
                       <span className="block text-sm text-gray-600">
                         Pay on Stripe's page with test card 4242 4242 4242 4242,
                         any future expiry, any CVC.

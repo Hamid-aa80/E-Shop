@@ -25,7 +25,7 @@ def payment_configuration_status():
         'stripe': ('STRIPE_SECRET_KEY',),
         'paypal': ('PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'),
     }
-    return {
+    status = {
         provider: {
             'configured': all(os.getenv(name, '').strip() for name in names),
             'missing_settings': [
@@ -34,6 +34,10 @@ def payment_configuration_status():
         }
         for provider, names in required_settings.items()
     }
+    status['stripe']['test_mode'] = os.getenv('STRIPE_SECRET_KEY', '').strip().startswith(
+        ('sk_test_', 'rk_test_'),
+    )
+    return status
 
 
 def _request_json(url, method='POST', headers=None, body=None):
