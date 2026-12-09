@@ -168,6 +168,20 @@ CORS_ALLOW_ALL_ORIGINS = [
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
+# Heroku's filesystem is ephemeral, so uploaded images go to Cloudinary when
+# CLOUDINARY_URL (cloudinary://<key>:<secret>@<cloud_name>) is configured.
+if os.getenv('CLOUDINARY_URL'):
+    INSTALLED_APPS = [
+        'cloudinary_storage',
+        *INSTALLED_APPS[:INSTALLED_APPS.index('django.contrib.staticfiles') + 1],
+        'cloudinary',
+        *INSTALLED_APPS[INSTALLED_APPS.index('django.contrib.staticfiles') + 1:],
+    ]
+    STORAGES = {
+        'default': {'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage'},
+        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    }
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',

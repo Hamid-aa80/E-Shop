@@ -348,6 +348,12 @@ webhook to send `checkout.session.completed` and
 `checkout.session.async_payment_succeeded` to `/api/payments/stripe/webhook/`.
 Stripe and PayPal credentials are not included in the repository.
 
+Product images: Heroku's filesystem is ephemeral, so set `CLOUDINARY_URL`
+(`cloudinary://<api_key>:<api_secret>@<cloud_name>`, from the Cloudinary
+dashboard) as a config var. Uploads then go to Cloudinary; without it, images
+are stored locally in `backend/media/`. Re-upload any product images created
+before enabling Cloudinary.
+
 For the Heroku classic buildpacks, configure `heroku/nodejs` **before**
 `heroku/python`. The Node buildpack runs the root `heroku-postbuild` script to
 build the storefront; the Python buildpack then runs Django `collectstatic`.
