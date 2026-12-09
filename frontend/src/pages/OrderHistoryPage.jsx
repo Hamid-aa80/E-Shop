@@ -60,7 +60,7 @@ function OrderHistoryPage() {
         if (!response.ok) throw new Error(data.error || "Unable to confirm payment.");
         setMessage(
           data.payment_status === "paid"
-            ? `Payment for order #${orderId} completed.`
+            ? `Payment successful. Order #${orderId} is confirmed.`
             : `Payment for order #${orderId} is still pending.`,
         );
         await loadOrders();
@@ -99,7 +99,15 @@ function OrderHistoryPage() {
   return (
     <main className="mx-auto min-h-screen max-w-4xl px-4 py-10">
       <h1 className="mb-6 text-3xl font-bold">Your order activity</h1>
-      {message && <p className="mb-4 text-green-700" role="status">{message}</p>}
+      {message && (
+        <div
+          className="mb-4 rounded-lg border border-green-300 bg-green-50 p-4 text-green-800"
+          role="status"
+        >
+          <p className="font-semibold">&#10003; {message}</p>
+          {location.state?.note && <p className="mt-1 text-sm">{location.state.note}</p>}
+        </div>
+      )}
       {error && <p className="mb-4 text-red-700" role="alert">{error}</p>}
       {loading ? (
         <p role="status">Loading your order history...</p>

@@ -81,7 +81,10 @@ function CheckoutPage() {
           return;
         }
         navigate("/orders", {
-          state: { message: `Order #${data.order_id} placed successfully.` },
+          state: {
+            message: `Order #${data.order_id} placed successfully.`,
+            note: "Payment is due in cash when your order is delivered. You can cancel within 24 hours.",
+          },
         });
       } else {
         setMessage(
