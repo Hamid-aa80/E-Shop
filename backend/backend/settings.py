@@ -160,7 +160,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 FRONTEND_URL = os.getenv('FRONTEND_URL', '').strip()
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-PAYMENT_CURRENCY = 'USD'
+PAYMENT_CURRENCY = os.getenv('PAYMENT_CURRENCY', 'GBP').strip().upper()
 
 CORS_ALLOW_ALL_ORIGINS = [
     'http://localhost:3000',

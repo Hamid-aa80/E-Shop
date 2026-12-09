@@ -156,7 +156,7 @@ function OrderHistoryPage() {
                 {order.items.map((item) => (
                   <li key={item.id} className="flex justify-between gap-4 py-2">
                     <span>{item.product_name} × {item.quantity}</span>
-                    <span>${Number(item.subtotal).toFixed(2)}</span>
+                    <span>£{Number(item.subtotal).toFixed(2)}</span>
                   </li>
                 ))}
               </ul>
@@ -190,7 +190,7 @@ function OrderHistoryPage() {
                 </div>
                 <div>
                   <dt className="font-semibold">Total</dt>
-                  <dd className="font-bold">${Number(order.total_amount).toFixed(2)}</dd>
+                  <dd className="font-bold">£{Number(order.total_amount).toFixed(2)}</dd>
                 </div>
               </dl>
 

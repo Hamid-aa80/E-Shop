@@ -197,7 +197,7 @@ class OrderWorkflowTests(TestCase):
             'client_reference_id': str(order_id),
             'metadata': {'order_id': str(order_id)},
             'amount_total': 2500,
-            'currency': 'usd',
+            'currency': 'gbp',
             'payment_status': 'paid',
         }
         confirmed = self.client.get(
@@ -315,7 +315,7 @@ class OrderWorkflowTests(TestCase):
                     'id': 'stripe-session-1',
                     'metadata': {'order_id': str(order.id)},
                     'amount_total': 2500,
-                    'currency': 'usd',
+                    'currency': 'gbp',
                     'payment_status': 'paid',
                 },
             },

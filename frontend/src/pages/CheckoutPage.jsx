@@ -108,7 +108,7 @@ function CheckoutPage() {
           <p className="mt-1 text-sm text-gray-600">
             {cartItems.reduce((count, item) => count + item.quantity, 0)} items
           </p>
-          <p className="mt-2 text-lg font-bold">Total: ${Number(total).toFixed(2)}</p>
+          <p className="mt-2 text-lg font-bold">Total: £{Number(total).toFixed(2)}</p>
         </div>
         {!paymentSetup ? (
           <p className="mb-4 text-sm text-gray-600" role="status">

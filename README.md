@@ -343,7 +343,7 @@ credentials must be configured as server-side environment variables (never
 `STRIPE_WEBHOOK_SECRET` (optional; enables webhook reconciliation),
 `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_API_BASE_URL`,
 and optionally `FRONTEND_URL` (the return address after payment; defaults to
-the server's own origin, so leave it unset on Heroku). Payments are charged in USD. Use
+the server's own origin, so leave it unset on Heroku). Payments are charged in GBP (override with `PAYMENT_CURRENCY`). Use
 `https://api-m.sandbox.paypal.com` for PayPal sandbox, and configure the Stripe
 webhook to send `checkout.session.completed` and
 `checkout.session.async_payment_succeeded` to `/api/payments/stripe/webhook/`.
