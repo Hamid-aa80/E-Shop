@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import time
 from decimal import Decimal, InvalidOperation
@@ -10,6 +11,8 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 
 class PaymentConfigurationError(Exception):
@@ -46,6 +49,8 @@ def _request_json(url, method='POST', headers=None, body=None):
         with urlopen(request, timeout=15) as response:
             return json.loads(response.read())
     except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
+        detail = error.read()[:500].decode('utf-8', 'replace') if isinstance(error, HTTPError) else error
+        logger.error('Payment provider request to %s failed: %s', url, detail)
         raise PaymentProviderError('The payment provider could not complete the request.') from error
 
 
