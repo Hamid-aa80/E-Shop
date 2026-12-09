@@ -193,6 +193,12 @@ function CheckoutPage() {
                     {provider && !paymentSetup?.[provider]?.configured
                       ? " (settings incomplete)"
                       : ""}
+                    {value === "CreditCard" && (
+                      <span className="block text-sm text-gray-600">
+                        Pay on Stripe's page with test card 4242 4242 4242 4242,
+                        any future expiry, any CVC.
+                      </span>
+                    )}
                   </span>
                 </label>
               );
