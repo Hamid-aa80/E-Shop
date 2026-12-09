@@ -139,14 +139,16 @@ def create_order(request):
             for item in items
         ])
 
+    # Without FRONTEND_URL, return to this server's own origin (e.g. on Heroku).
+    return_base_url = settings.FRONTEND_URL or request.build_absolute_uri('/')
     checkout_url = None
     try:
         if order.payment_method == Order.PaymentMethod.CARD:
-            payment_session = create_stripe_checkout(order)
+            payment_session = create_stripe_checkout(order, return_base_url)
             checkout_url = payment_session.get('url')
             order.payment_reference = payment_session.get('id', '')
         elif order.payment_method == Order.PaymentMethod.PAYPAL:
-            payment_session = create_paypal_checkout(order)
+            payment_session = create_paypal_checkout(order, return_base_url)
             checkout_url = next(
                 link['href'] for link in payment_session.get('links', [])
                 if link.get('rel') in ('payer-action', 'approve')

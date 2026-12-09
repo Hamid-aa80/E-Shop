@@ -54,12 +54,12 @@ def _request_json(url, method='POST', headers=None, body=None):
         raise PaymentProviderError('The payment provider could not complete the request.') from error
 
 
-def _frontend_url(path, query):
+def _frontend_url(base_url, path, query):
     query_string = urlencode(query).replace(
         '%7BCHECKOUT_SESSION_ID%7D',
         '{CHECKOUT_SESSION_ID}',
     )
-    return f"{settings.FRONTEND_URL.rstrip('/')}/{path}?{query_string}"
+    return f"{base_url.rstrip('/')}/{path}?{query_string}"
 
 
 def _amount_in_minor_units(amount):
@@ -85,7 +85,7 @@ def _stripe_request(path, method='POST', data=None, idempotency_key=None):
     )
 
 
-def create_stripe_checkout(order):
+def create_stripe_checkout(order, base_url):
     stripe_status = payment_configuration_status()['stripe']
     if not stripe_status['configured']:
         missing = ', '.join(stripe_status['missing_settings'])
@@ -94,12 +94,12 @@ def create_stripe_checkout(order):
     currency = settings.PAYMENT_CURRENCY.lower()
     session = _stripe_request('checkout/sessions', data={
         'mode': 'payment',
-        'success_url': _frontend_url('orders', {
+        'success_url': _frontend_url(base_url, 'orders', {
             'payment': 'stripe',
             'order_id': order.id,
             'session_id': '{CHECKOUT_SESSION_ID}',
         }),
-        'cancel_url': _frontend_url('orders', {
+        'cancel_url': _frontend_url(base_url, 'orders', {
             'payment': 'cancelled',
             'order_id': order.id,
         }),
@@ -182,7 +182,7 @@ def _paypal_request(path, body=None, request_id=None):
     )
 
 
-def create_paypal_checkout(order):
+def create_paypal_checkout(order, base_url):
     paypal_status = payment_configuration_status()['paypal']
     if not paypal_status['configured']:
         missing = ', '.join(paypal_status['missing_settings'])
@@ -201,11 +201,11 @@ def create_paypal_checkout(order):
         'application_context': {
             'brand_name': 'E-Shop',
             'user_action': 'PAY_NOW',
-            'return_url': _frontend_url('orders', {
+            'return_url': _frontend_url(base_url, 'orders', {
                 'payment': 'paypal',
                 'order_id': order.id,
             }),
-            'cancel_url': _frontend_url('orders', {
+            'cancel_url': _frontend_url(base_url, 'orders', {
                 'payment': 'cancelled',
                 'order_id': order.id,
             }),
