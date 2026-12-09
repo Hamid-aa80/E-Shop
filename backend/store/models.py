@@ -26,9 +26,41 @@ class UserProfile(models.Model):
         return self.user.username
     
 class Order(models.Model):
+    class Status(models.TextChoices):
+        PLACED = 'placed', 'Placed'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    class PaymentMethod(models.TextChoices):
+        CASH_ON_DELIVERY = 'COD', 'Cash on delivery'
+        CARD = 'CreditCard', 'Credit or debit card'
+        PAYPAL = 'PayPal', 'PayPal'
+
+    class PaymentStatus(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        PAID = 'paid', 'Paid'
+
     user = models.ForeignKey(User, on_delete=models.CASCADE,null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    name = models.CharField(max_length=200)
+    address = models.TextField()
+    phone = models.CharField(max_length=20)
+    payment_method = models.CharField(
+        max_length=20,
+        choices=PaymentMethod.choices,
+        default=PaymentMethod.CASH_ON_DELIVERY,
+    )
+    payment_status = models.CharField(
+        max_length=20,
+        choices=PaymentStatus.choices,
+        default=PaymentStatus.PENDING,
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PLACED,
+    )
+    cancelled_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Order {self.id}"

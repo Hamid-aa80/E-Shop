@@ -6,7 +6,7 @@ import { useCart } from "../context/CartContext";
 function CheckoutPage() {
   const BASEURL = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   const navigate = useNavigate();
-  const { clearCart, cart } = useCart();
+  const { cartItems, total, clearCart } = useCart();
 
   const [form, setForm] = useState({
     name: "",
@@ -39,17 +39,20 @@ function CheckoutPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setMessage("Order placed successfully!");
-        fetch(`${BASEURL}/api/cart/`);
         clearCart();
-        setTimeout(() => {
-          navigate("/");
-        }, 2000);
+        navigate("/orders", {
+          state: { message: `Order #${data.order_id} placed successfully.` },
+        });
       } else {
-        setMessage(data.error || "Failed to place order. please try again.");
+        setMessage(
+          data.error || Object.values(data).flat().join(" ") ||
+            "Failed to place order. Please try again.",
+        );
       }
-    } catch (error) {
+    } catch {
       setMessage("An error occurred. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -57,6 +60,13 @@ function CheckoutPage() {
     <div className="min-h-screen bg-gray-100 flex justify-center items-center p-6">
       <div className="bg-white p-8 rounded-2xl shadow-lg w-full max-w-md">
         <h1 className="text-3xl font-bold text-center mb-6">Checkout</h1>
+        <div className="mb-6 rounded-lg bg-gray-50 p-4">
+          <h2 className="font-semibold">Order summary</h2>
+          <p className="mt-1 text-sm text-gray-600">
+            {cartItems.reduce((count, item) => count + item.quantity, 0)} items
+          </p>
+          <p className="mt-2 text-lg font-bold">Total: ${Number(total).toFixed(2)}</p>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
             type="text"
@@ -65,7 +75,8 @@ function CheckoutPage() {
             value={form.name}
             onChange={handleChange}
             required
-            className="w-full p-2 border rounded-lg p-2"
+            autoComplete="name"
+            className="w-full rounded-lg border p-2"
           />
           <textarea
             name="address"
@@ -73,7 +84,8 @@ function CheckoutPage() {
             value={form.address}
             onChange={handleChange}
             required
-            className="w-full p-2 border rounded-lg p-2"
+            autoComplete="street-address"
+            className="w-full rounded-lg border p-2"
           />
           <input
             type="tel"
@@ -82,27 +94,47 @@ function CheckoutPage() {
             value={form.phone}
             onChange={handleChange}
             required
-            className="w-full p-2 border rounded-lg p-2"
+            autoComplete="tel"
+            className="w-full rounded-lg border p-2"
           />
-          <select
-            name="payment_method"
-            value={form.payment_method}
-            onChange={handleChange}
-            className="w-full p-2 border rounded-lg p-2"
-          >
-            <option value="COD">Cash on Delivery</option>
-            <option value="CreditCard">Online Payment</option>
-            <option value="PayPal">PayPal</option>
-          </select>
+          <fieldset className="space-y-2">
+            <legend className="font-semibold">Payment method</legend>
+            {[
+              ["COD", "Cash on delivery"],
+              ["CreditCard", "Credit or debit card"],
+              ["PayPal", "PayPal"],
+            ].map(([value, label]) => (
+              <label
+                key={value}
+                className="flex cursor-pointer items-center gap-3 rounded-lg border p-3"
+              >
+                <input
+                  type="radio"
+                  name="payment_method"
+                  value={value}
+                  checked={form.payment_method === value}
+                  onChange={handleChange}
+                  className="accent-blue-600"
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+          {form.payment_method !== "COD" && (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
+              Online card and PayPal processing is not configured. This order will
+              record your preferred method, but will not charge you.
+            </p>
+          )}
           <button
             type="submit"
-            disabled={loading}
-            className="w-full bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-600 transition duration-300"
+            disabled={loading || cartItems.length === 0}
+            className="w-full rounded-lg bg-blue-600 p-2 text-white transition duration-300 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? "Processing..." : "Place Order"}
           </button>
           {message && (
-            <p className="text-center mt-4 text-green-700 font-semibold">
+            <p className="mt-4 text-center font-semibold text-red-700" role="alert">
               {message}
             </p>
           )}

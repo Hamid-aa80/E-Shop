@@ -1,8 +1,18 @@
+from datetime import timedelta
+from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.contrib.auth.models import User
-from .serializers import RegisterSerializer, UserSerializer
+from .serializers import (
+    CreateOrderSerializer,
+    OrderHistorySerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
 from rest_framework import status
 from .models import Category, Product, Cart, CartItem, Order, OrderItem
 from .serializers import CategorySerializer, ProductSerializer, CartSerializer, CartItemSerializer
@@ -82,39 +92,84 @@ def remove_from_cart(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def create_order(request):
-    try: 
-        data = request.data
-        name = data.get('name')
-        address = data.get('address')
-        phone = data.get('phone')
-        payment_method = data.get('payment_method', 'COD')
-        
-        #validate Phone Number
-        if not phone or not phone.isdigit() or len(phone) != 10:
-            return Response({'error': 'Invalid phone number'}, status=400)
-        
-        # Get the user's cart
-        cart, created = Cart.objects.get_or_create(user=request.user)
-        if not cart.items.exists():
-            return Response({'error': 'Cart is empty'}, status=400)
-        total = sum(float(item.product.price) * item.quantity for item in cart.items.all())
-        
-        order = Order.objects.create(user=request.usernt, total_amount=total)
-        
-        for item in cart.items.all():
-            OrderItem.objects.create(
+    serializer = CreateOrderSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    with transaction.atomic():
+        cart, _ = Cart.objects.select_for_update().get_or_create(user=request.user)
+        items = list(cart.items.select_related('product').all())
+        if not items:
+            return Response({'error': 'Cart is empty'}, status=status.HTTP_400_BAD_REQUEST)
+
+        total = sum(
+            (item.product.price * item.quantity for item in items),
+            Decimal('0.00'),
+        )
+        order = Order.objects.create(
+            user=request.user,
+            total_amount=total,
+            **serializer.validated_data,
+        )
+        OrderItem.objects.bulk_create([
+            OrderItem(
                 order=order,
                 product=item.product,
                 quantity=item.quantity,
-                price=item.product.price
+                price=item.product.price,
             )
-            
-            # Clear the cart
-            cart.items.all().delete()
-        return Response({'message': 'Order created successfully', 'order_id': order.id})
-    except Exception as e:
-        return Response({'error': str(e)}, status=500)
-       
+            for item in items
+        ])
+        cart.items.all().delete()
+
+    return Response(
+        {
+            'message': 'Order created successfully',
+            'order_id': order.id,
+            'payment_status': order.payment_status,
+        },
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def order_history(request):
+    orders = (
+        Order.objects.filter(user=request.user)
+        .prefetch_related('orderitem_set__product')
+        .order_by('-created_at')
+    )
+    serializer = OrderHistorySerializer(orders, many=True)
+    return Response(serializer.data)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def cancel_order(request, pk):
+    with transaction.atomic():
+        try:
+            order = Order.objects.select_for_update().get(pk=pk, user=request.user)
+        except Order.DoesNotExist:
+            return Response({'error': 'Order not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        if order.status != Order.Status.PLACED:
+            return Response(
+                {'error': 'This order cannot be cancelled.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if timezone.now() > order.created_at + timedelta(hours=24):
+            return Response(
+                {'error': 'Orders can only be cancelled within 24 hours of being placed.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        order.status = Order.Status.CANCELLED
+        order.cancelled_at = timezone.now()
+        order.save(update_fields=['status', 'cancelled_at'])
+
+    return Response(OrderHistorySerializer(order).data)
+
         
 @api_view(['POST'])
 @permission_classes([AllowAny])

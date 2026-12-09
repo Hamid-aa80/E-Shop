@@ -61,16 +61,16 @@ Responsive layouts use Tailwind utility classes.
 - Browse products and view product details; list categories through the API.
 - Register an account and log in using JWT authentication.
 - Add products to a cart, change quantities, and remove items when signed in.
-- Use a checkout form and an order API; order creation is currently broken (see
-  [Known issues](#known-issues)).
+- Place orders with delivery details and a selected payment method; view order
+  activity and cancel an order within 24 hours.
 - Manage categories, products, users, and orders through Django admin.
 
 ## Future features
 
 Possible improvements, not currently implemented or guaranteed:
 
-- Repair and test checkout and order creation.
-- Add a real payment integration and order history.
+- Add a real card/PayPal payment integration; current online methods record a
+  preference but do not process a charge.
 - Add product search and filtering.
 - Improve cart authorization, validation, and error handling.
 - Add automated frontend and end-to-end tests.
@@ -91,7 +91,7 @@ for limitations.
 The current navigation follows this intended journey:
 
 ```text
-Product list -> Product details -> Cart -> Checkout
+Product list -> Product details -> Cart -> Checkout -> Order activity
                     |               |
                     +-> Login / signup
 ```
@@ -226,7 +226,9 @@ All routes below are prefixed with `/api/`. Cart and order routes require an
 | POST | `cart/add/` | Add an item |
 | POST | `cart/update/` | Change an item's quantity |
 | POST | `cart/remove/` | Remove an item |
-| POST | `orders/create/` | Create an order from the cart |
+| POST | `orders/create/` | Create an order from the cart and delivery details |
+| GET | `orders/` | List the authenticated customer's order activity |
+| POST | `orders/<id>/cancel/` | Cancel the customer's order within 24 hours |
 
 These are the defined routes, not a guarantee that every flow currently works.
 
@@ -243,7 +245,7 @@ main entities and relationships are:
 | `Product` | Belongs to a category; name, optional description and image, decimal price, and creation time. |
 | `Cart` | Optional user and creation time; its total is calculated from its items. |
 | `CartItem` | Belongs to a cart and product; stores a quantity. Subtotal is product price multiplied by quantity. |
-| `Order` | Optional user, creation time, and stored total amount. |
+| `Order` | Optional user, delivery details, payment preference/status, order status, creation and cancellation times, and stored total amount. |
 | `OrderItem` | Belongs to an order and product; stores quantity and price. |
 
 Foreign-key relationships use cascading deletion. The schema does not enforce
@@ -289,8 +291,10 @@ npm run build
 ```
 
 For a manual smoke test, add a category and product in admin, check the
-storefront, register and log in, then try the cart. Checkout cannot currently
-complete an order.
+storefront, register and log in, then place an order. Confirm that it appears
+under **Your orders**, can be cancelled during the first 24 hours, and is
+customer-scoped. Card and PayPal selections are saved as payment preferences;
+no online payment gateway is configured.
 
 On the local setup used during development, the two registration tests passed,
 the frontend build completed, and lint completed with warnings. These checks do
@@ -317,8 +321,8 @@ the actual changes.
 - CORS is misconfigured: `CORS_ALLOW_ALL_ORIGINS` is a nonempty list rather
   than a boolean, which currently allows all origins. Configure an explicit
   allowlist before using a separate frontend origin in production.
-- Order creation references `request.usernt`, so the current checkout API
-  fails. Payment options in the UI are not a payment integration.
+- Card and PayPal options record the customer's selection but do not charge;
+  configure a payment provider before accepting online payments.
 - Cart update and removal endpoints do not restrict items to the requesting
   user's cart. Do not expose this application to untrusted users.
 - Heroku's dyno filesystem is ephemeral and not shared across dynos. Uploaded

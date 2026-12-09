@@ -1,5 +1,9 @@
-from rest_framework import serializers 
-from .models import Category, Product, Cart, CartItem
+import re
+
+from django.utils import timezone
+from datetime import timedelta
+from rest_framework import serializers
+from .models import Category, Product, Cart, CartItem, Order, OrderItem
 from django.contrib.auth.models import User
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -30,6 +34,62 @@ class CartSerializer(serializers.ModelSerializer):
     class Meta:
         model = Cart
         fields = '__all__'
+
+
+class CreateOrderSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=200)
+    address = serializers.CharField()
+    phone = serializers.CharField(max_length=20)
+    payment_method = serializers.ChoiceField(
+        choices=Order.PaymentMethod.choices,
+        default=Order.PaymentMethod.CASH_ON_DELIVERY,
+    )
+
+    def validate_phone(self, value):
+        digits = re.sub(r'\D', '', value)
+        if not re.fullmatch(r'\+?[\d\s().-]+', value) or not 7 <= len(digits) <= 15:
+            raise serializers.ValidationError('Enter a valid phone number.')
+        return value
+
+
+class OrderItemHistorySerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source='product.name', read_only=True)
+    subtotal = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OrderItem
+        fields = ['id', 'product_name', 'quantity', 'price', 'subtotal']
+
+    def get_subtotal(self, item):
+        return item.price * item.quantity
+
+
+class OrderHistorySerializer(serializers.ModelSerializer):
+    items = OrderItemHistorySerializer(many=True, read_only=True, source='orderitem_set')
+    can_cancel = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = [
+            'id',
+            'created_at',
+            'total_amount',
+            'name',
+            'address',
+            'phone',
+            'payment_method',
+            'payment_status',
+            'status',
+            'cancelled_at',
+            'can_cancel',
+            'items',
+        ]
+
+    def get_can_cancel(self, order):
+        return (
+            order.status == Order.Status.PLACED
+            and timezone.now() <= order.created_at + timedelta(hours=24)
+        )
 
 
 class UserSerializer(serializers.ModelSerializer):

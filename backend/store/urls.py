@@ -14,5 +14,7 @@ urlpatterns = [
     path('cart/remove/', views.remove_from_cart),
     path('cart/update/', views.update_cart_quantity),
     path('orders/create/', views.create_order), 
+    path('orders/', views.order_history),
+    path('orders/<int:pk>/cancel/', views.cancel_order),
 ]
 

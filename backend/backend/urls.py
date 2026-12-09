@@ -24,7 +24,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('store.urls')),
     re_path(
-        r'^(?:|cart/?|checkout/?|login/?|signup/?|product/\d+/?)$',
+        r'^(?:|cart/?|checkout/?|orders/?|login/?|signup/?|product/\d+/?)$',
         TemplateView.as_view(template_name='index.html'),
         name='storefront',
     ),
