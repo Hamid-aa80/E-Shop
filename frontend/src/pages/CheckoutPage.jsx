@@ -47,16 +47,13 @@ function CheckoutPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const provider = {
-      CreditCard: "stripe",
-      PayPal: "paypal",
-    }[form.payment_method];
+    const provider = form.payment_method === "CreditCard" ? "stripe" : null;
     if (provider && !paymentSetup?.[provider]?.configured) {
       const missing = paymentSetup?.[provider]?.missing_settings?.join(", ");
       setMessage(
         paymentSetup?.error
           ? "Payment settings could not be checked. Online payment is unavailable."
-          : `${provider === "stripe" ? "Stripe" : "PayPal"} settings are incomplete${
+          : `Stripe settings are incomplete${
               missing ? `: configure ${missing}` : ""
             }.`,
       );
@@ -120,21 +117,15 @@ function CheckoutPage() {
             unavailable until their configuration can be verified.
           </p>
         ) : (
-          ["stripe", "paypal"].map((provider) => {
-            const configuration = paymentSetup[provider];
-            if (configuration.configured) return null;
-            const providerName = provider === "stripe" ? "Stripe" : "PayPal";
-            return (
-              <p
-                key={provider}
-                className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
-                role="status"
-              >
-                {providerName} settings are incomplete. Configure{" "}
-                {configuration.missing_settings.join(", ")} to enable this method.
-              </p>
-            );
-          })
+          !paymentSetup.stripe.configured && (
+            <p
+              className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+              role="status"
+            >
+              Stripe settings are incomplete. Configure{" "}
+              {paymentSetup.stripe.missing_settings.join(", ")} to enable this method.
+            </p>
+          )
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
@@ -171,7 +162,6 @@ function CheckoutPage() {
             {[
               { value: "COD", label: "Cash on delivery" },
               { value: "CreditCard", label: "Credit or debit card — secure Stripe checkout", provider: "stripe" },
-              { value: "PayPal", label: "PayPal — secure PayPal checkout", provider: "paypal" },
             ].map(({ value, label, provider }) => {
               const providerAvailable = !provider
                 || Boolean(paymentSetup?.[provider]?.configured);
