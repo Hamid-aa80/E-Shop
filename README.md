@@ -208,6 +208,36 @@ npm run lint
 npm run preview
 ```
 
+### Checkout and payments
+
+At checkout, customers enter their delivery details and choose cash on delivery
+or Stripe Checkout. Cash orders are payable on delivery. Stripe redirects the
+customer to a hosted payment page; the available payment options are managed in
+the Stripe Dashboard. Direct PayPal checkout is not available for new orders.
+
+The server calculates the order total from the cart. It creates a pending Stripe
+order and clears the cart after creating a Checkout Session; if session creation
+fails, the cart is retained. A cancelled or failed payment leaves the order
+unpaid in order history. Signed webhooks update Stripe payments to paid or failed,
+including delayed payments. Customers can request cancellation within 24 hours;
+payment processing or refund errors can prevent cancellation.
+
+For local Stripe sandbox testing:
+
+1. Configure a restricted sandbox `STRIPE_SECRET_KEY` in `backend/.env`.
+2. Run the Django server, then start the Stripe CLI listener in another terminal:
+
+   ```sh
+   stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to http://127.0.0.1:8000/api/payments/stripe/webhook/
+   ```
+
+3. Store the listener's signing secret as `STRIPE_WEBHOOK_SECRET` in
+   `backend/.env` and restart Django. Keep both secrets out of version control.
+4. If using the Vite server, set `FRONTEND_URL` in `backend/.env` to its origin
+   and restart Django so Stripe returns customers to the storefront.
+5. Place a sandbox order and check its payment status in order history. Keep
+   the listener running to receive webhook events.
+
 ## API routes
 
 All routes below are prefixed with `/api/`. Cart and order routes require an
@@ -225,11 +255,11 @@ All routes below are prefixed with `/api/`. Cart and order routes require an
 | POST | `cart/add/` | Add an item |
 | POST | `cart/update/` | Change an item's quantity |
 | POST | `cart/remove/` | Remove an item |
-| POST | `orders/create/` | Create an order from the cart and delivery details |
+| POST | `orders/create/` | Create a cash-on-delivery or Stripe order from the cart |
 | GET | `orders/` | List the authenticated customer's order activity |
 | POST | `orders/<id>/cancel/` | Cancel the customer's order within 24 hours |
 | GET | `orders/<id>/payment/stripe/confirm/` | Verify a Stripe Checkout payment |
-| POST | `orders/<id>/payment/paypal/capture/` | Capture an approved PayPal payment |
+| POST | `orders/<id>/payment/paypal/capture/` | Capture an approved historical PayPal payment |
 | GET | `payments/configuration/` | Report which online payment settings are incomplete |
 | POST | `payments/stripe/webhook/` | Receive verified Stripe Checkout events |
 
@@ -281,6 +311,8 @@ Django's test runner uses a separate test database; the PostgreSQL user needs
 permission to create it. Tests cover storefront routes, registration, checkout
 order creation, mocked provider checkout/confirmation, customer-scoped order
 history, and the 24-hour cancellation and refund paths.
+Stripe tests also cover rejected PayPal orders, session failures that preserve
+the cart, and signed webhook handling for delayed payment outcomes.
 
 Database configuration tests also cover `DATABASE_URL` precedence, rejection
 of an empty URL, and the individual `DB_*` settings fallback.
@@ -315,6 +347,7 @@ the actual changes.
 | [4cca012](https://github.com/Hamid-aa80/E-Shop/commit/4cca012) | Updated frontend integration, backend configuration, and tests. |
 | [66f54df](https://github.com/Hamid-aa80/E-Shop/commit/66f54df) | Added the initial store migration, Vite API proxy, and documentation updates. |
 | [9ce26ba](https://github.com/Hamid-aa80/E-Shop/commit/9ce26ba) | Added Heroku `DATABASE_URL` support and database configuration tests. |
+| [9a495bb](https://github.com/Hamid-aa80/E-Shop/commit/9a495bb) | Added Stripe Checkout alongside cash on delivery, webhook reconciliation, and payment failure tracking. |
 
 ## Known issues
 
