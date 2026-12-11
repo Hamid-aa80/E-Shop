@@ -48,7 +48,7 @@ function ProductDetaills() {
 
   return (
     <div className="min-h-screen flex justify-center items-center py-10">
-      <div className="bg-white shadow-lg rounded-2xl p-8 max-w-3xl w-full">
+      <div className="bg-[#85ced1] shadow-lg rounded-2xl p-8 max-w-3xl w-full">
         <div className="flex flex-col md:flex-row gap-8">
           <img
             src={`${product.image}`}
@@ -60,10 +60,10 @@ function ProductDetaills() {
               {" "}
               {product.name}{" "}
             </h1>
-            <p className="text-2xl text-gray-600 font-semibold mb-6">
+            <p className="text-2xl text-gray-700 font-semibold mb-6">
               £{product.price}
             </p>
-            <p className="text-gray-600 mt-4">{product.description}</p>
+            <p className="text-gray-700 mt-4">{product.description}</p>
             <button onClick={handleAddToCartClick} className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
               Add to Cart{" "}
               <img
@@ -74,7 +74,7 @@ function ProductDetaills() {
             </button>
             {/* Home button */}
             <div className="mt-4">
-              <a href="/" className="text-blue-600 hover:underline">
+              <a href="/" className="text-blue-800 hover:underline">
                 &larr; Back to Home
               </a>
             </div>

@@ -109,10 +109,10 @@ file at that path or update the link to an available screenshot.
 
 ## Color scheme
 
-The page background is `#A50B5E`, and the navigation bar and footer use Aqua
-Splash (`#85CED1`) with dark text and a dark blue shop icon. Content cards remain
-white, with blue action buttons and red for some destructive actions and error
-messages. See the frontend components for the specific utility classes.
+The page background is `#A50B5E`, and the navigation bar, footer, and product
+cards use Aqua Splash (`#85CED1`) with dark text. Other content cards are white,
+with blue action buttons and red for some destructive actions and error messages.
+See the frontend components for the specific utility classes.
 
 ## Project structure
 
