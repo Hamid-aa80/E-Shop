@@ -61,6 +61,7 @@ Responsive layouts use Tailwind utility classes.
 - Browse products and view product details; list categories through the API.
 - Register an account and log in using JWT authentication.
 - Add products to a cart, change quantities, and remove items when signed in.
+- Contact the store through the footer's Instagram, telephone, and email links.
 - Place orders with delivery details and pay by cash on delivery or hosted Stripe
   Checkout; view order activity and cancel an order within 24 hours.
 - Manage categories, products, users, and orders through Django admin.
@@ -108,10 +109,10 @@ file at that path or update the link to an available screenshot.
 
 ## Color scheme
 
-The navigation bar uses Aqua Splash (`#85CED1`) with dark text and a dark blue
-shop icon. Elsewhere, the interface primarily uses white and gray backgrounds,
-blue action buttons, and red for some destructive actions and error messages.
-See the frontend components for the specific utility classes.
+The page background is `#A50B5E`, and the navigation bar and footer use Aqua
+Splash (`#85CED1`) with dark text and a dark blue shop icon. Content cards remain
+white, with blue action buttons and red for some destructive actions and error
+messages. See the frontend components for the specific utility classes.
 
 ## Project structure
 

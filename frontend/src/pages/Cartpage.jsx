@@ -7,10 +7,10 @@ function Cartpage() {
   console.log("cartItems", cartItems);
 
   return (
-    <div className="pt-20 min-h-screen bg-gray-100 p-8">
-      <h1 className="text-3xl font-bold mb-6 text-center">Your Cart</h1>
+    <div className="pt-20 min-h-screen p-8">
+      <h1 className="text-3xl font-bold mb-6 text-center text-white">Your Cart</h1>
       {cartItems.length === 0 ? (
-        <p className="text-center">Your cart is empty.</p>
+        <p className="text-center text-white">Your cart is empty.</p>
       ) : (
         <div className="max-w-4xl mx-auto bg-white p-6 rounded-lg shadow-md">
           {cartItems.map((item) => (

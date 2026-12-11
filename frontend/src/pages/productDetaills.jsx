@@ -29,13 +29,13 @@ function ProductDetaills() {
   }, [id, BASE_URL]);
 
   if (loading) {
-    return <div>Loading...</div>;
+    return <div className="text-white">Loading...</div>;
   }
   if (error) {
-    return <div>Error: {error}</div>;
+    return <div className="text-white">Error: {error}</div>;
   }
   if (!product) {
-    return <div>Product not found.</div>;
+    return <div className="text-white">Product not found.</div>;
   }
   const handleAddToCartClick = () => {
     if (!localStorage.getItem("access_Token")) {
@@ -47,7 +47,7 @@ function ProductDetaills() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex justify-center items-center py-10">
+    <div className="min-h-screen flex justify-center items-center py-10">
       <div className="bg-white shadow-lg rounded-2xl p-8 max-w-3xl w-full">
         <div className="flex flex-col md:flex-row gap-8">
           <img

@@ -25,13 +25,13 @@ function ProductList() {
       });
   }, [BASE_URL]);
   if (loading) {
-    return <div>Loading...</div>;
+    return <div className="text-white">Loading...</div>;
   }
   if (error) {
-    return <div>Error: {error}</div>;
+    return <div className="text-white">Error: {error}</div>;
   }
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen">
       <h1 className="text-3xl font-bold text-center py-6 bg-white shadow-md">
         Product List
       </h1>
@@ -41,7 +41,7 @@ function ProductList() {
             <ProductCard key={product.id} product={product} />
           ))
         ) : (
-          <p className="text-center col-span-full">No products available</p>
+          <p className="text-center col-span-full text-white">No products available</p>
         )}
       </div>
     </div>

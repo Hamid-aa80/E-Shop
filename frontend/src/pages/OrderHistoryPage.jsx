@@ -97,7 +97,7 @@ function OrderHistoryPage() {
   };
 
   return (
-    <main className="mx-auto min-h-screen max-w-4xl px-4 py-10">
+    <main className="mx-auto min-h-screen max-w-4xl px-4 py-10 text-white">
       <h1 className="mb-6 text-3xl font-bold">Your order activity</h1>
       {message && (
         <div
@@ -108,7 +108,7 @@ function OrderHistoryPage() {
           {location.state?.note && <p className="mt-1 text-sm">{location.state.note}</p>}
         </div>
       )}
-      {error && <p className="mb-4 text-red-700" role="alert">{error}</p>}
+      {error && <p className="mb-4 font-semibold text-white" role="alert">{error}</p>}
       {loading ? (
         <p role="status">Loading your order history...</p>
       ) : error && orders.length === 0 ? (
@@ -119,12 +119,12 @@ function OrderHistoryPage() {
             setLoading(true);
             loadOrders();
           }}
-          className="rounded-lg border px-4 py-2 font-medium hover:bg-gray-50"
+          className="rounded-lg border bg-white px-4 py-2 font-medium text-gray-900 hover:bg-gray-50"
         >
           Try loading your history again
         </button>
       ) : orders.length === 0 ? (
-        <section className="rounded-xl bg-white p-6 shadow">
+        <section className="rounded-xl bg-white p-6 text-gray-900 shadow">
           <p>You have not placed any orders yet.</p>
           <Link className="mt-4 inline-block text-blue-700 underline" to="/">
             Browse products
@@ -133,7 +133,7 @@ function OrderHistoryPage() {
       ) : (
         <div className="space-y-5">
           {orders.map((order) => (
-            <article key={order.id} className="rounded-xl bg-white p-6 shadow">
+            <article key={order.id} className="rounded-xl bg-white p-6 text-gray-900 shadow">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-semibold">Order #{order.id}</h2>
