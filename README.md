@@ -1,6 +1,6 @@
 # E-Shop
 
-![E-Shop Implemented - Screenshot](README-img/apple-responsive-devices-mockup.png)
+![E-Shop Implemented - Screenshot](Readme-img/apple-responsive-devices-mockup.png)
 
 A full-stack e-commerce project with a React storefront and a Django REST API.
 It includes code for product browsing, account registration and JWT login,
@@ -113,7 +113,7 @@ add links to the original designs here if they become available.
 
 ## Implemented application screenshots
 
-![E-Shop Implemented - Screenshot](README-img/screenshot-1444-1797001122609.png)
+![E-Shop Implemented - Screenshot](Readme-img/screenshot-1444-1797001122609.png)
 
 
 ## Color scheme
