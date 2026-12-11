@@ -12,7 +12,7 @@ function Navbar() {
     navigate("/login");
   };
   return (
-    <nav className="bg-white shadow-md px-6 py-4 flex justify-between items-center">
+    <nav className="bg-[#85ced1] shadow-md px-6 py-4 flex justify-between items-center">
       <Link to="/" className="flex items-center gap-2 text-2xl font-bold text-gray-800">
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -22,7 +22,7 @@ function Navbar() {
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="h-7 w-7 text-blue-600"
+          className="h-7 w-7 text-blue-800"
           aria-hidden="true"
         >
           <circle cx="9" cy="21" r="1" />
@@ -34,21 +34,21 @@ function Navbar() {
       <div className="flex items-center gap-6">
         {!isLoggedIn ? (
           <>
-            <Link to="/login" className="text-gray-800 hover:text-gray-600 font-medium">
+            <Link to="/login" className="text-gray-800 hover:text-gray-700 font-medium">
               Login
             </Link>
-            <Link to="/signup" className="text-gray-800 hover:text-gray-600 font-medium">
+            <Link to="/signup" className="text-gray-800 hover:text-gray-700 font-medium">
               Signup
             </Link>
           </>
         ) : (
           <>
-            <Link to="/orders" className="font-medium text-gray-800 hover:text-gray-600">
+            <Link to="/orders" className="font-medium text-gray-800 hover:text-gray-700">
               Your orders
             </Link>
             <button
               onClick={handleLogout}
-              className="font-medium text-gray-800 hover:text-gray-600"
+              className="font-medium text-gray-800 hover:text-gray-700"
             >
               Logout
             </button>
@@ -56,7 +56,7 @@ function Navbar() {
         )}
         <Link
           to="/cart"
-          className="relative inline-flex items-center gap-2 font-medium text-gray-800 hover:text-gray-600"
+          className="relative inline-flex items-center gap-2 font-medium text-gray-800 hover:text-gray-700"
         >
           <svg
             aria-hidden="true"

@@ -108,7 +108,8 @@ file at that path or update the link to an available screenshot.
 
 ## Color scheme
 
-The interface primarily uses Tailwind's white and gray backgrounds and text,
+The navigation bar uses Aqua Splash (`#85CED1`) with dark text and a dark blue
+shop icon. Elsewhere, the interface primarily uses white and gray backgrounds,
 blue action buttons, and red for some destructive actions and error messages.
 See the frontend components for the specific utility classes.
 
