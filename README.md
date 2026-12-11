@@ -52,8 +52,9 @@ exploring account, cart, and checkout workflows using React and Django.
 
 ## Core features (brand experience)
 
-The storefront presents the E-Shop name in a shared navigation bar, with a
-product grid, product detail pages, and prominent cart and sign-in controls.
+The storefront presents the E-Shop name and home page's Product List heading
+in a shared navigation bar, with a product grid, product detail pages, and
+prominent cart and sign-in controls.
 Responsive layouts use Tailwind utility classes.
 
 ## Features (application)

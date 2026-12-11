@@ -1,9 +1,10 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
 import { clearToken, getAccessToken } from "../utils/auth";
 
 function Navbar() {
   const { cartItems } = useCart();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
   const isLoggedIn = !!getAccessToken();
@@ -12,7 +13,7 @@ function Navbar() {
     navigate("/login");
   };
   return (
-    <nav className="bg-[#85ced1] shadow-md px-6 py-4 flex justify-between items-center">
+    <nav className="bg-[#85ced1] shadow-md px-6 py-4 flex flex-wrap justify-between items-center gap-x-6 gap-y-3">
       <Link to="/" className="flex items-center gap-2 text-2xl font-bold text-gray-800">
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -31,6 +32,11 @@ function Navbar() {
         </svg>
         E-Shop
       </Link>
+      {pathname === "/" && (
+        <h1 className="order-last w-full text-center text-2xl font-bold text-gray-800 sm:order-none sm:w-auto">
+          Product List
+        </h1>
+      )}
       <div className="flex items-center gap-6">
         {!isLoggedIn ? (
           <>
