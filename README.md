@@ -11,9 +11,9 @@ shopping carts, and order creation.
 ## Live links
 
 - **Live application:** [https://e-shop-94afb17ebb6e.herokuapp.com/](https://e-shop-94afb17ebb6e.herokuapp.com/)
-- **Repository:** [github.com/Hamid-aa80/E-Shop](https://github.com/Hamid-aa80/E-Shop).
+- **Repository:** [github.com/Hamid-aa80/E-Shop](https://github.com/Hamid-aa80/E-Shop)
 - **Local admin:** [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)
-  (available only while the local backend is running).
+  (available only while the local backend is running)
 - **Heroku app admin:** [https://e-shop-94afb17ebb6e.herokuapp.com/admin/login/?next=/admin/store/product/](https://e-shop-94afb17ebb6e.herokuapp.com/admin/login/?next=/admin/store/product/)
 
 
@@ -510,5 +510,4 @@ sensitive data.
 
 ## Author
 
-Author details have not been provided. The repository is hosted under
-[Hamid-aa80](https://github.com/Hamid-aa80).
+Hamidreza
