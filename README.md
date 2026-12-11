@@ -63,6 +63,7 @@ Responsive layouts use Tailwind utility classes.
 - Register an account and log in using JWT authentication.
 - Add products to a cart, change quantities, and remove items when signed in.
 - Contact the store through the footer's Instagram, telephone, and email links.
+- Return to the top of a page using the scroll-to-top button.
 - Place orders with delivery details and pay by cash on delivery or hosted Stripe
   Checkout; view order activity and cancel an order within 24 hours.
 - Manage categories, products, users, and orders through Django admin.

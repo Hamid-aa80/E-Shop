@@ -3,6 +3,7 @@ import ProductList from "./pages/productList";
 import ProductDetail from "./pages/productDetaills";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import ScrollToTop from "./components/ScrollToTop";
 import Cartpage from "./pages/Cartpage";
 import CheckoutPage from "./pages/CheckoutPage";
 import PrivateRoute from "./components/privateRouter";
@@ -29,6 +30,7 @@ function App() {
           </Routes>
         </div>
         <Footer />
+        <ScrollToTop />
       </div>
     </Router>
   );
