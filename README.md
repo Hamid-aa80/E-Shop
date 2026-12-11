@@ -1,5 +1,7 @@
 # E-Shop
 
+![E-Shop Implemented - Screenshot](README-img/apple-responsive-devices-mockup.png)
+
 A full-stack e-commerce project with a React storefront and a Django REST API.
 It includes code for product browsing, account registration and JWT login,
 shopping carts, and order creation.
@@ -19,8 +21,15 @@ shopping carts, and order creation.
 
 ## Project purpose
 
-E-Shop is a work-in-progress full-stack storefront for browsing products and
-exploring account, cart, and checkout workflows using React and Django.
+E-Shop is a work-in-progress e-commerce application designed to demonstrate
+an end-to-end online shopping experience. Customers can browse products,
+create an account, manage a cart, and place orders using cash on delivery or
+Stripe Checkout.
+
+The project also gives store administrators a Django admin interface for
+managing the product catalogue and orders. It provides a practical foundation
+for learning and developing a full-stack application with React and Django;
+it is not yet ready for production use.
 
 ## Target audience
 
@@ -104,10 +113,8 @@ add links to the original designs here if they become available.
 
 ## Implemented application screenshots
 
-![E-Shop Implemented - Screenshot](README-img/Screenshot.png)
+![E-Shop Implemented - Screenshot](README-img/screenshot-1444-1797001122609.png)
 
-The referenced screenshot is not currently present in the repository. Add the
-file at that path or update the link to an available screenshot.
 
 ## Color scheme
 
@@ -115,6 +122,10 @@ The page background is `#A50B5E`, and the navigation bar, footer, and product
 cards use Aqua Splash (`#85CED1`) with dark text. Other content cards are white,
 with blue action buttons and red for some destructive actions and error messages.
 See the frontend components for the specific utility classes.
+
+![Page background color #A50B5E](Readme-img/%23a50b5e%20Color%20Hex%20.png)
+
+![Aqua Splash color #85CED1](Readme-img/%2385ced1%20Color%20Hex.png)
 
 ## Project structure
 
@@ -510,4 +521,4 @@ sensitive data.
 
 ## Author
 
-Hamidreza
+Built by Hamidreza
