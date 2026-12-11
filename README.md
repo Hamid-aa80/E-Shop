@@ -6,10 +6,6 @@ A full-stack e-commerce project with a React storefront and a Django REST API.
 It includes code for product browsing, account registration and JWT login,
 shopping carts, and order creation.
 
-> **Project status:** This is a work in progress, not production-ready. The
-> application has integration issues listed below. The setup commands describe
-> the development environment; some flows are not yet functional.
-
 ## Live links
 
 - **Live application:** [https://e-shop-94afb17ebb6e.herokuapp.com/](https://e-shop-94afb17ebb6e.herokuapp.com/)
@@ -86,17 +82,6 @@ Possible improvements, not currently implemented or guaranteed:
 - Improve cart authorization, validation, and error handling.
 - Add automated frontend and end-to-end tests.
 
-## User stories
-
-These describe the intended user experience; see [Known issues](#known-issues)
-for limitations.
-
-- As a shopper, I want to browse products and view their details before buying.
-- As a customer, I want to create an account and sign in to use my cart.
-- As a customer, I want to add, update, and remove cart items before checkout.
-- As a customer, I want to submit my delivery details and place an order.
-- As a store administrator, I want to manage categories and products in admin.
-
 ## UX design and wireframes
 
 The current navigation follows this intended journey:
@@ -106,10 +91,6 @@ Product list -> Product details -> Cart -> Checkout -> Order activity
                     |               |
                     +-> Login / signup
 ```
-
-The catalogue uses a responsive card grid, while account and checkout pages
-use centered forms. No wireframe files are currently included in the repository;
-add links to the original designs here if they become available.
 
 ## Implemented application screenshots
 
