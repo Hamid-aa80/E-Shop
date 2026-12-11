@@ -41,7 +41,10 @@ class CreateOrderSerializer(serializers.Serializer):
     address = serializers.CharField()
     phone = serializers.CharField(max_length=20)
     payment_method = serializers.ChoiceField(
-        choices=Order.PaymentMethod.choices,
+        choices=(
+            (Order.PaymentMethod.CASH_ON_DELIVERY, 'Cash on delivery'),
+            (Order.PaymentMethod.CARD, 'Stripe'),
+        ),
         default=Order.PaymentMethod.CASH_ON_DELIVERY,
     )
 

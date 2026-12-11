@@ -38,6 +38,7 @@ class Order(models.Model):
     class PaymentStatus(models.TextChoices):
         PENDING = 'pending', 'Pending'
         PAID = 'paid', 'Paid'
+        FAILED = 'failed', 'Failed'
         REFUNDED = 'refunded', 'Refunded'
 
     user = models.ForeignKey(User, on_delete=models.CASCADE,null=True, blank=True)

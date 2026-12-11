@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { authFetch } from "../utils/auth";
 import { useCart } from "../context/CartContext";
@@ -17,26 +17,6 @@ function CheckoutPage() {
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
-  const [paymentSetup, setPaymentSetup] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    const checkPaymentSetup = async () => {
-      try {
-        const response = await authFetch(`${BASEURL}/api/payments/configuration/`);
-        if (!response.ok) throw new Error("Unable to check payment configuration.");
-        const configuration = await response.json();
-        if (active) setPaymentSetup(configuration);
-      } catch {
-        if (active) setPaymentSetup({ error: true });
-      }
-    };
-
-    checkPaymentSetup();
-    return () => {
-      active = false;
-    };
-  }, [BASEURL]);
 
   const handleChange = (e) => {
     setForm({
@@ -47,19 +27,6 @@ function CheckoutPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const provider = form.payment_method === "CreditCard" ? "stripe" : null;
-    if (provider && !paymentSetup?.[provider]?.configured) {
-      const missing = paymentSetup?.[provider]?.missing_settings?.join(", ");
-      setMessage(
-        paymentSetup?.error
-          ? "Payment settings could not be checked. Online payment is unavailable."
-          : `Stripe settings are incomplete${
-              missing ? `: configure ${missing}` : ""
-            }.`,
-      );
-      return;
-    }
-
     setLoading(true);
     setMessage("");
     try {
@@ -73,7 +40,11 @@ function CheckoutPage() {
       const data = await res.json();
       if (res.ok) {
         clearCart();
-        if (data.checkout_url) {
+        if (form.payment_method === "CreditCard") {
+          if (!data.checkout_url) {
+            setMessage("The order was created, but Stripe did not return a checkout link.");
+            return;
+          }
           window.location.assign(data.checkout_url);
           return;
         }
@@ -107,26 +78,6 @@ function CheckoutPage() {
           </p>
           <p className="mt-2 text-lg font-bold">Total: £{Number(total).toFixed(2)}</p>
         </div>
-        {!paymentSetup ? (
-          <p className="mb-4 text-sm text-gray-600" role="status">
-            Checking online payment settings...
-          </p>
-        ) : paymentSetup.error ? (
-          <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="alert">
-            Online payment settings could not be checked. Online payment methods are
-            unavailable until their configuration can be verified.
-          </p>
-        ) : (
-          !paymentSetup.stripe.configured && (
-            <p
-              className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
-              role="status"
-            >
-              Stripe settings are incomplete. Configure{" "}
-              {paymentSetup.stripe.missing_settings.join(", ")} to enable this method.
-            </p>
-          )
-        )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
             type="text"
@@ -159,54 +110,35 @@ function CheckoutPage() {
           />
           <fieldset className="space-y-2">
             <legend className="font-semibold">Payment method</legend>
-            {[
-              { value: "COD", label: "Cash on delivery" },
-              { value: "CreditCard", label: "Credit or debit card — secure Stripe checkout", provider: "stripe" },
-            ].map(({ value, label, provider }) => {
-              const providerAvailable = !provider
-                || Boolean(paymentSetup?.[provider]?.configured);
-              return (
-                <label
-                  key={value}
-                  className={`flex items-center gap-3 rounded-lg border p-3 ${
-                    providerAvailable ? "cursor-pointer" : "cursor-not-allowed opacity-60"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="payment_method"
-                    value={value}
-                    checked={form.payment_method === value}
-                    onChange={handleChange}
-                    disabled={!providerAvailable}
-                    className="accent-blue-600"
-                  />
-                  <span>
-                    {label}
-                    {provider && !paymentSetup?.[provider]?.configured
-                      ? " (settings incomplete)"
-                      : ""}
-                    {value === "CreditCard" && paymentSetup?.stripe?.test_mode && (
-                      <span className="block text-sm text-gray-600">
-                        Pay on Stripe's page with test card 4242 4242 4242 4242,
-                        any future expiry, any CVC.
-                      </span>
-                    )}
-                  </span>
-                </label>
-              );
-            })}
+            <label className="flex items-center gap-3 rounded-lg border p-3">
+              <input
+                type="radio"
+                name="payment_method"
+                value="COD"
+                checked={form.payment_method === "COD"}
+                onChange={handleChange}
+                className="accent-blue-600"
+              />
+              <span>Cash on delivery</span>
+            </label>
+            <label className="flex items-center gap-3 rounded-lg border p-3">
+              <input
+                type="radio"
+                name="payment_method"
+                value="CreditCard"
+                checked={form.payment_method === "CreditCard"}
+                onChange={handleChange}
+                className="accent-blue-600"
+              />
+              <span>Pay securely with Stripe</span>
+            </label>
           </fieldset>
           <button
             type="submit"
             disabled={loading || cartItems.length === 0}
             className="w-full rounded-lg bg-blue-600 p-2 text-white transition duration-300 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading
-              ? "Processing..."
-              : form.payment_method === "COD"
-                ? "Place order"
-                : "Continue to secure payment"}
+            {loading ? "Processing..." : form.payment_method === "COD" ? "Place order" : "Continue to Stripe"}
           </button>
           {message && (
             <p className="mt-4 text-center font-semibold text-red-700" role="alert">

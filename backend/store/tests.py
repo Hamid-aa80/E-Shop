@@ -1,7 +1,11 @@
 from pathlib import Path
 from datetime import timedelta
+import hashlib
+import hmac
+import json
 import os
 import runpy
+import time
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -11,6 +15,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 from .models import Cart, CartItem, Category, Order, OrderItem, Product
+from .payments import PaymentProviderError, create_stripe_checkout
 
 
 class DatabaseSettingsTests(SimpleTestCase):
@@ -119,7 +124,7 @@ class OrderWorkflowTests(TestCase):
         self.assertFalse(response.json()['stripe']['configured'])
         self.assertEqual(
             response.json()['stripe']['missing_settings'],
-            ['STRIPE_SECRET_KEY'],
+            ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
         )
         self.assertFalse(response.json()['paypal']['configured'])
         self.assertEqual(
@@ -127,13 +132,7 @@ class OrderWorkflowTests(TestCase):
             ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'],
         )
 
-    @patch.dict(os.environ, {
-        'STRIPE_SECRET_KEY': '',
-        'STRIPE_WEBHOOK_SECRET': '',
-        'PAYPAL_CLIENT_ID': '',
-        'PAYPAL_CLIENT_SECRET': '',
-    })
-    def test_incomplete_paypal_configuration_does_not_create_order_or_clear_cart(self):
+    def test_paypal_is_rejected_without_clearing_cart(self):
         response = self.client.post('/api/orders/create/', {
             'name': 'Customer',
             'address': '12 Main Street',
@@ -141,72 +140,94 @@ class OrderWorkflowTests(TestCase):
             'payment_method': 'PayPal',
         }, format='json')
 
-        self.assertEqual(response.status_code, 503)
-        self.assertIn('PAYPAL_CLIENT_ID', response.json()['error'])
-        self.assertIn('PAYPAL_CLIENT_SECRET', response.json()['error'])
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('payment_method', response.json())
         self.assertFalse(Order.objects.exists())
         self.assertTrue(self.cart.items.exists())
 
-    @patch('store.views.create_paypal_checkout')
-    def test_checkout_saves_payment_and_delivery_details_and_clears_cart(self, create_payment):
-        create_payment.return_value = {
-            'id': 'paypal-order-1',
-            'links': [{'rel': 'payer-action', 'href': 'https://paypal.test/approve'}],
-        }
+    def test_checkout_creates_cash_on_delivery_order_and_clears_cart(self):
         response = self.client.post('/api/orders/create/', {
             'name': 'Customer',
             'address': '12 Main Street',
             'phone': '+1 (555) 123-4567',
-            'payment_method': 'PayPal',
         }, format='json')
 
         self.assertEqual(response.status_code, 201)
         order = Order.objects.get(pk=response.json()['order_id'])
         self.assertEqual(order.user, self.user)
         self.assertEqual(order.total_amount, 25)
-        self.assertEqual(order.payment_method, Order.PaymentMethod.PAYPAL)
-        self.assertEqual(order.payment_reference, 'paypal-order-1')
+        self.assertEqual(order.payment_method, Order.PaymentMethod.CASH_ON_DELIVERY)
         self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
         self.assertEqual(order.address, '12 Main Street')
         self.assertEqual(order.orderitem_set.get().quantity, 2)
         self.assertFalse(self.cart.items.exists())
-        self.assertEqual(response.json()['checkout_url'], 'https://paypal.test/approve')
+        self.assertIsNone(response.json()['checkout_url'])
 
-    @patch('store.views.get_stripe_checkout')
     @patch('store.views.create_stripe_checkout')
-    def test_card_checkout_redirects_and_confirms_the_provider_payment(
-        self,
-        create_payment,
-        get_payment,
-    ):
-        create_payment.return_value = {
-            'id': 'stripe-session-1',
-            'url': 'https://stripe.test/checkout',
-        }
-        created = self.client.post('/api/orders/create/', {
+    def test_stripe_checkout_creates_pending_order_and_redirect(self, create_payment):
+        create_payment.return_value = {'id': 'cs_example', 'url': 'https://checkout.stripe.test/session'}
+        response = self.client.post('/api/orders/create/', {
             'name': 'Customer',
             'address': '12 Main Street',
             'phone': '5551234567',
             'payment_method': 'CreditCard',
         }, format='json')
-        self.assertEqual(created.status_code, 201)
-        order_id = created.json()['order_id']
-        self.assertEqual(created.json()['checkout_url'], 'https://stripe.test/checkout')
 
-        get_payment.return_value = {
-            'client_reference_id': str(order_id),
-            'metadata': {'order_id': str(order_id)},
-            'amount_total': 2500,
-            'currency': 'gbp',
-            'payment_status': 'paid',
-        }
-        confirmed = self.client.get(
-            f'/api/orders/{order_id}/payment/stripe/confirm/',
-            {'session_id': 'stripe-session-1'},
+        self.assertEqual(response.status_code, 201)
+        order = Order.objects.get(pk=response.json()['order_id'])
+        self.assertEqual(order.payment_method, Order.PaymentMethod.CARD)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
+        self.assertEqual(order.payment_reference, 'cs_example')
+        self.assertEqual(response.json()['checkout_url'], 'https://checkout.stripe.test/session')
+        self.assertFalse(self.cart.items.exists())
+
+    @patch.dict(os.environ, {'STRIPE_SECRET_KEY': '', 'STRIPE_WEBHOOK_SECRET': ''})
+    def test_unconfigured_stripe_preserves_cart_and_does_not_create_order(self):
+        response = self.client.post('/api/orders/create/', {
+            'name': 'Customer',
+            'address': '12 Main Street',
+            'phone': '5551234567',
+            'payment_method': 'CreditCard',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('STRIPE_WEBHOOK_SECRET', response.json()['error'])
+        self.assertFalse(Order.objects.exists())
+        self.assertTrue(self.cart.items.exists())
+
+    @patch('store.views.create_stripe_checkout', side_effect=PaymentProviderError('Stripe unavailable.'))
+    def test_stripe_failure_rolls_back_order_and_preserves_cart(self, create_payment):
+        response = self.client.post('/api/orders/create/', {
+            'name': 'Customer',
+            'address': '12 Main Street',
+            'phone': '5551234567',
+            'payment_method': 'CreditCard',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['error'], 'Stripe unavailable.')
+        self.assertFalse(Order.objects.exists())
+        self.assertTrue(self.cart.items.exists())
+        create_payment.assert_called_once()
+
+    @patch.dict(os.environ, {'STRIPE_SECRET_KEY': 'example', 'STRIPE_WEBHOOK_SECRET': 'example'})
+    @patch('store.payments._stripe_client')
+    def test_stripe_session_uses_server_total_and_dynamic_payment_methods(self, client):
+        order = Order.objects.create(
+            user=self.user, total_amount='25.00', name='Customer',
+            address='12 Main Street', phone='5551234567',
+            payment_method=Order.PaymentMethod.CARD,
         )
+        create = client.return_value.v1.checkout.sessions.create
+        create.return_value.to_dict.return_value = {'id': 'cs_example', 'url': 'https://stripe.test'}
 
-        self.assertEqual(confirmed.status_code, 200)
-        self.assertEqual(confirmed.json()['payment_status'], Order.PaymentStatus.PAID)
+        create_stripe_checkout(order, 'https://shop.example')
+
+        params = create.call_args.args[0]
+        self.assertEqual(params['line_items'][0]['price_data']['unit_amount'], 2500)
+        self.assertEqual(params['metadata']['order_id'], str(order.id))
+        self.assertNotIn('payment_method_types', params)
+        self.assertIn('{CHECKOUT_SESSION_ID}', params['success_url'])
 
     @patch('store.views.capture_paypal_order')
     def test_paypal_return_captures_the_approved_order(self, capture_payment):
@@ -326,6 +347,69 @@ class OrderWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         order.refresh_from_db()
         self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+
+    @patch.dict(os.environ, {'STRIPE_WEBHOOK_SECRET': 'webhook-secret'})
+    def test_signed_webhook_handles_async_failure_and_success(self):
+        order = Order.objects.create(
+            user=self.user, total_amount='25.00', name='Customer',
+            address='12 Main Street', phone='5551234567',
+            payment_method=Order.PaymentMethod.CARD, payment_reference='cs_example',
+        )
+
+        def send_event(event_type, payment_status):
+            payload = json.dumps({
+                'id': 'evt_example',
+                'object': 'event',
+                'type': event_type,
+                'data': {'object': {
+                    'id': 'cs_example', 'metadata': {'order_id': str(order.id)},
+                    'amount_total': 2500, 'currency': 'gbp', 'payment_status': payment_status,
+                }},
+            }).encode()
+            timestamp = str(int(time.time()))
+            signature = hmac.new(
+                b'webhook-secret', timestamp.encode() + b'.' + payload, hashlib.sha256,
+            ).hexdigest()
+            return self.client.post(
+                '/api/payments/stripe/webhook/', data=payload, content_type='application/json',
+                HTTP_STRIPE_SIGNATURE=f't={timestamp},v1={signature}',
+            )
+
+        self.assertEqual(send_event('checkout.session.completed', 'unpaid').status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
+        self.assertEqual(send_event('checkout.session.async_payment_failed', 'unpaid').status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.FAILED)
+        self.assertEqual(send_event('checkout.session.async_payment_succeeded', 'paid').status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+        self.assertEqual(send_event('checkout.session.async_payment_failed', 'unpaid').status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+
+    @patch.dict(os.environ, {'STRIPE_WEBHOOK_SECRET': 'webhook-secret'})
+    def test_stripe_webhook_rejects_invalid_signature(self):
+        response = self.client.post(
+            '/api/payments/stripe/webhook/', data='{}', content_type='application/json',
+            HTTP_STRIPE_SIGNATURE='t=0,v1=invalid',
+        )
+        self.assertEqual(response.status_code, 400)
+
+    @patch('store.views.get_stripe_checkout')
+    def test_cannot_cancel_while_stripe_payment_is_processing(self, get_payment):
+        order = Order.objects.create(
+            user=self.user, total_amount='25.00', name='Customer',
+            address='12 Main Street', phone='5551234567',
+            payment_method=Order.PaymentMethod.CARD, payment_reference='cs_example',
+        )
+        get_payment.return_value = {'status': 'complete', 'payment_status': 'unpaid'}
+
+        response = self.client.post(f'/api/orders/{order.id}/cancel/')
+
+        self.assertEqual(response.status_code, 409)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PLACED)
 
     def test_invalid_payment_method_does_not_create_order(self):
         response = self.client.post('/api/orders/create/', {

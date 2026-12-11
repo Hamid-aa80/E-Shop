@@ -61,8 +61,8 @@ Responsive layouts use Tailwind utility classes.
 - Browse products and view product details; list categories through the API.
 - Register an account and log in using JWT authentication.
 - Add products to a cart, change quantities, and remove items when signed in.
-- Place orders with delivery details and pay by cash on delivery, hosted Stripe
-  Checkout, or PayPal; view order activity and cancel an order within 24 hours.
+- Place orders with delivery details and pay by cash on delivery or hosted Stripe
+  Checkout; view order activity and cancel an order within 24 hours.
 - Manage categories, products, users, and orders through Django admin.
 
 ## Future features
@@ -296,7 +296,7 @@ npm run build
 For a manual smoke test, add a category and product in admin, check the
 storefront, register and log in, then place an order. Confirm that it appears
 under **Your orders**, can be cancelled during the first 24 hours, and is
-customer-scoped. Test card and PayPal flows with provider sandbox credentials
+customer-scoped. Test Stripe Checkout and webhook delivery using a Stripe sandbox
 before configuring live credentials.
 
 Provider tests mock external APIs; they do not establish that live provider
@@ -338,16 +338,22 @@ local development.
 The current Django settings use a hardcoded development secret and `DEBUG=True`.
 Production deployment, including Heroku, requires secure settings, a production
 database, static and media hosting, and resolution of the issues above. Payment
-credentials must be configured as server-side environment variables (never
-`VITE_` variables): `STRIPE_SECRET_KEY` (required for card payments),
-`STRIPE_WEBHOOK_SECRET` (optional; enables webhook reconciliation),
-`PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_API_BASE_URL`,
-and optionally `FRONTEND_URL` (the return address after payment; defaults to
-the server's own origin, so leave it unset on Heroku). Payments are charged in GBP (override with `PAYMENT_CURRENCY`). Use
-`https://api-m.sandbox.paypal.com` for PayPal sandbox, and configure the Stripe
-webhook to send `checkout.session.completed` and
-`checkout.session.async_payment_succeeded` to `/api/payments/stripe/webhook/`.
-Stripe and PayPal credentials are not included in the repository.
+credentials must be configured on the server, never in `VITE_` variables or
+committed files: set `STRIPE_SECRET_KEY` to a restricted key with the permissions
+needed for Checkout and refunds, and `STRIPE_WEBHOOK_SECRET` to the webhook
+signing secret. Use the platform's secrets store, or server environment
+variables if no secrets store is available. Both are required for new Stripe
+orders. Use separate Stripe sandbox and production credentials.
+
+Configure the Stripe webhook endpoint `/api/payments/stripe/webhook/` to receive
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`, and
+`checkout.session.async_payment_failed`. Paid orders are reconciled by the
+verified webhook even if the customer never returns to the site. Configure
+`FRONTEND_URL` to the storefront origin when it differs from Django (for example
+the Vite development server); otherwise it defaults to the server's own origin.
+Payments are charged in GBP (override with `PAYMENT_CURRENCY`). Historical
+PayPal orders retain their existing reconciliation and refund paths.
+Do not fulfill a Stripe order unless its payment status is `paid`.
 
 Product images: Heroku's filesystem is ephemeral, so set `CLOUDINARY_URL`
 (`cloudinary://<api_key>:<api_secret>@<cloud_name>`, from the Cloudinary
@@ -459,8 +465,8 @@ or external code contribution; add source-specific acknowledgements when known.
 
 ## Disclaimer
 
-This project is under development and is not production-ready. Card and PayPal
-payments use hosted provider checkout and require valid server-side credentials;
+This project is under development and is not production-ready. Stripe
+payments use hosted checkout and require valid server-side credentials;
 test with provider sandboxes before enabling live charges. The known security
 and deployment issues must be resolved before use with real customers or
 sensitive data.

@@ -148,7 +148,13 @@ function OrderHistoryPage() {
                       : "bg-green-100 text-green-800"
                   }`}
                 >
-                  {order.status === "cancelled" ? "Cancelled" : "Placed"}
+                  {order.status === "cancelled"
+                    ? "Cancelled"
+                    : order.payment_method !== "COD" && order.payment_status === "pending"
+                      ? "Awaiting payment"
+                      : order.payment_status === "failed"
+                        ? "Payment failed"
+                        : "Placed"}
                 </span>
               </div>
 
@@ -168,16 +174,18 @@ function OrderHistoryPage() {
                     {order.payment_method === "COD"
                       ? "Cash on delivery"
                       : order.payment_method === "CreditCard"
-                        ? "Credit or debit card"
+                        ? "Stripe"
                         : "PayPal"}
                     {" — "}
                     {order.payment_status === "paid"
                       ? "Paid"
                       : order.payment_status === "refunded"
                         ? "Refunded"
-                        : order.payment_method === "COD"
-                          ? "Due on delivery"
-                          : "Payment pending"}
+                        : order.payment_status === "failed"
+                          ? "Payment failed"
+                          : order.payment_method === "COD"
+                            ? "Due on delivery"
+                            : "Payment pending"}
                   </dd>
                 </div>
                 <div>

@@ -24,7 +24,6 @@ from .payments import (
     PaymentConfigurationError,
     PaymentProviderError,
     capture_paypal_order,
-    create_paypal_checkout,
     create_stripe_checkout,
     expire_stripe_checkout,
     get_stripe_checkout,
@@ -114,55 +113,41 @@ def create_order(request):
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    with transaction.atomic():
-        cart, _ = Cart.objects.select_for_update().get_or_create(user=request.user)
-        items = list(cart.items.select_related('product').all())
-        if not items:
-            return Response({'error': 'Cart is empty'}, status=status.HTTP_400_BAD_REQUEST)
-
-        total = sum(
-            (item.product.price * item.quantity for item in items),
-            Decimal('0.00'),
-        )
-        order = Order.objects.create(
-            user=request.user,
-            total_amount=total,
-            **serializer.validated_data,
-        )
-        OrderItem.objects.bulk_create([
-            OrderItem(
-                order=order,
-                product=item.product,
-                quantity=item.quantity,
-                price=item.product.price,
-            )
-            for item in items
-        ])
-
-    # Without FRONTEND_URL, return to this server's own origin (e.g. on Heroku).
-    return_base_url = settings.FRONTEND_URL or request.build_absolute_uri('/')
-    checkout_url = None
     try:
-        if order.payment_method == Order.PaymentMethod.CARD:
-            payment_session = create_stripe_checkout(order, return_base_url)
-            checkout_url = payment_session.get('url')
-            order.payment_reference = payment_session.get('id', '')
-        elif order.payment_method == Order.PaymentMethod.PAYPAL:
-            payment_session = create_paypal_checkout(order, return_base_url)
-            checkout_url = next(
-                link['href'] for link in payment_session.get('links', [])
-                if link.get('rel') in ('payer-action', 'approve')
-            )
-            order.payment_reference = payment_session['id']
-        if order.payment_method != Order.PaymentMethod.CASH_ON_DELIVERY and not checkout_url:
-            raise PaymentProviderError('The payment provider did not return a checkout link.')
-    except (PaymentConfigurationError, PaymentProviderError) as error:
-        order.delete()
-        return Response({'error': str(error)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        with transaction.atomic():
+            cart, _ = Cart.objects.select_for_update().get_or_create(user=request.user)
+            items = list(cart.items.select_related('product').all())
+            if not items:
+                return Response({'error': 'Cart is empty'}, status=status.HTTP_400_BAD_REQUEST)
 
-    with transaction.atomic():
-        order.save(update_fields=['payment_reference'])
-        CartItem.objects.filter(id__in=[item.id for item in items], cart=cart).delete()
+            total = sum(
+                (item.product.price * item.quantity for item in items),
+                Decimal('0.00'),
+            )
+            order = Order.objects.create(
+                user=request.user,
+                total_amount=total,
+                **serializer.validated_data,
+            )
+            OrderItem.objects.bulk_create([
+                OrderItem(
+                    order=order,
+                    product=item.product,
+                    quantity=item.quantity,
+                    price=item.product.price,
+                )
+                for item in items
+            ])
+            checkout_url = None
+            if order.payment_method == Order.PaymentMethod.CARD:
+                return_base_url = settings.FRONTEND_URL or request.build_absolute_uri('/')
+                session = create_stripe_checkout(order, return_base_url)
+                order.payment_reference = session['id']
+                order.save(update_fields=['payment_reference'])
+                checkout_url = session['url']
+            CartItem.objects.filter(id__in=[item.id for item in items], cart=cart).delete()
+    except (PaymentConfigurationError, PaymentProviderError) as error:
+        return Response({'error': str(error)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
     return Response(
         {
@@ -236,7 +221,14 @@ def cancel_order(request, pk):
             and order.payment_reference
         ):
             try:
-                expire_stripe_checkout(order.payment_reference)
+                session = get_stripe_checkout(order.payment_reference)
+                if session.get('status') == 'open':
+                    expire_stripe_checkout(order.payment_reference)
+                elif session.get('status') != 'expired':
+                    return Response(
+                        {'error': 'Payment is being processed. Please wait for confirmation before cancelling.'},
+                        status=status.HTTP_409_CONFLICT,
+                    )
             except (PaymentConfigurationError, PaymentProviderError) as error:
                 return Response(
                     {'error': str(error)},
@@ -325,7 +317,11 @@ def stripe_webhook(request):
     if event is None:
         return Response({'error': 'Invalid webhook signature.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if event.get('type') in ('checkout.session.completed', 'checkout.session.async_payment_succeeded'):
+    if event.get('type') in (
+        'checkout.session.completed',
+        'checkout.session.async_payment_succeeded',
+        'checkout.session.async_payment_failed',
+    ):
         session = event.get('data', {}).get('object', {})
         order_id = session.get('metadata', {}).get('order_id')
         try:
@@ -339,15 +335,22 @@ def stripe_webhook(request):
 
         expected_amount = int((order.total_amount * 100).quantize(Decimal('1')))
         if (
-            session.get('payment_status') == 'paid'
-            and session.get('amount_total') == expected_amount
-            and session.get('currency', '').upper() == settings.PAYMENT_CURRENCY
+            session.get('amount_total') != expected_amount
+            or session.get('currency', '').upper() != settings.PAYMENT_CURRENCY
         ):
+            return Response({'error': 'Payment details do not match this order.'}, status=status.HTTP_409_CONFLICT)
+        if session.get('payment_status') == 'paid':
+            Order.objects.filter(
+                pk=order.pk,
+                payment_status__in=[Order.PaymentStatus.PENDING, Order.PaymentStatus.FAILED],
+                status=Order.Status.PLACED,
+            ).update(payment_status=Order.PaymentStatus.PAID)
+        elif event.get('type') == 'checkout.session.async_payment_failed':
             Order.objects.filter(
                 pk=order.pk,
                 payment_status=Order.PaymentStatus.PENDING,
                 status=Order.Status.PLACED,
-            ).update(payment_status=Order.PaymentStatus.PAID)
+            ).update(payment_status=Order.PaymentStatus.FAILED)
 
     return Response({'received': True})
 
