@@ -249,14 +249,21 @@ For local Stripe sandbox testing:
 
 ## API routes
 
-All routes below are prefixed with `/api/`. Cart and order routes require an
-`Authorization: Bearer <access-token>` header.
+All routes below are prefixed with `/api/`. Cart and order routes require
+authentication. The storefront uses HttpOnly cookies; API clients can continue
+using an `Authorization: Bearer <access-token>` header.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
 | POST | `register/` | Register a user |
 | POST | `token/` | Obtain JWT access and refresh tokens |
 | POST | `token/refresh/` | Refresh an access token |
+| POST | `token/blacklist/` | Revoke a bearer client's refresh token |
+| GET | `auth/csrf/` | Obtain a CSRF token for browser requests |
+| POST | `auth/login/` | Sign in and set browser authentication cookies |
+| POST | `auth/refresh/` | Rotate browser authentication cookies |
+| POST | `auth/logout/` | Revoke the browser refresh token and clear cookies |
+| GET | `auth/session/` | Check the current browser session |
 | GET | `products/` | List products |
 | GET | `products/<id>/` | Retrieve a product |
 | GET | `categories/` | List categories |
@@ -267,7 +274,7 @@ All routes below are prefixed with `/api/`. Cart and order routes require an
 | POST | `orders/create/` | Create a cash-on-delivery or Stripe order from the cart |
 | GET | `orders/` | List the authenticated customer's order activity |
 | POST | `orders/<id>/cancel/` | Cancel the customer's order within 24 hours |
-| GET | `orders/<id>/payment/stripe/confirm/` | Verify a Stripe Checkout payment |
+| GET/POST | `orders/<id>/payment/stripe/confirm/` | Verify a Stripe Checkout payment |
 | POST | `orders/<id>/payment/paypal/capture/` | Capture an approved historical PayPal payment |
 | GET | `payments/configuration/` | Report which online payment settings are incomplete |
 | POST | `payments/stripe/webhook/` | Receive verified Stripe Checkout events |
@@ -280,12 +287,32 @@ to the username or email. Rejected passwords receive HTTP 400 with a list of
 messages under the `password` field; the signup form displays those messages.
 The `password` and `password2` fields must also match.
 
+Browser login, refresh, logout and authenticated write requests require the
+CSRF cookie and the token returned by `auth/csrf/` in the `X-CSRFToken` header.
+The storefront manages this automatically. Access tokens last 15 minutes;
+refresh tokens last one day and rotate on use. Logout revokes the current
+refresh token; already-issued access tokens remain valid until they expire.
+Bearer clients must store tokens securely, replace the refresh token after
+each refresh, and submit it to `token/blacklist/` on logout. Existing browser
+users and clients holding refresh tokens issued before this change must sign in
+again.
+Stripe payment confirmation uses POST with CSRF protection for cookie clients;
+GET remains available to bearer-token clients.
+
+Login is limited to 10 attempts per minute per IP and 20 per 10 minutes per
+username; registration is limited to 5 attempts per hour per IP. Refresh and
+blacklist requests share a limit of 30 per minute per IP. Limits are stored in
+the database and apply across dynos; rejected requests return HTTP 429 with
+`Retry-After`. The IP calculation trusts one Heroku proxy hop. Revisit
+`NUM_PROXIES` if the proxy topology changes, and use edge protection as well
+for distributed attacks.
+
 For cart changes, use the cart item's `id` from `GET /api/cart/` (not the
 product ID). Send JSON with `{"item_id": 1, "quantity": 2}` to `cart/update/`,
 or `{"item_id": 1}` to `cart/remove/`. Both operations require authentication
-and return 404 for missing items or items owned by another customer. Currently,
-updating a quantity below 1 deletes the item and returns a 400 response; use
-the removal endpoint to remove an item explicitly.
+and return 404 for missing items or items owned by another customer. Invalid
+IDs or quantities below 1 return HTTP 400 without changing the cart; use the
+removal endpoint to remove an item explicitly.
 
 ## Database schema and ERD
 
@@ -413,12 +440,19 @@ heroku run --no-tty -a e-shop -- python backend/manage.py shell -c "from django.
 
 The output must show `DEBUG: False`.
 
+Production redirects HTTP to HTTPS, uses secure session and CSRF cookies, and
+sends HSTS for one year for this hostname. HSTS is cached by browsers, so verify
+HTTPS is working before deployment; it does not include subdomains.
+
 Cross-origin access is disabled by default. If a separate frontend needs the
 API, set Heroku's `CORS_ALLOWED_ORIGINS` config var to a comma-separated list
 of trusted browser origins, such as `https://shop.example.com`. Include the
 scheme and any port, but no path or trailing slash. The same-origin Heroku
 storefront does not require this setting. CORS is not a substitute for API
-authentication and authorization.
+authentication and authorization. Listed origins are also trusted for CSRF
+and may send credentialed requests, so include only frontends you control.
+Cross-site browser cookies require HTTPS and may be blocked by browser privacy
+settings; a same-origin storefront is recommended.
 
 To check the deployed policy, send a preflight request with an untrusted
 origin:
@@ -466,7 +500,8 @@ A deployment workflow, after addressing the production issues above:
    deploying; the application cannot use your local PostgreSQL server on Heroku.
 2. Ensure the store migrations are generated and included in the deployed
    source. Configure the Node and Python buildpacks in the order above, then
-   deploy the source.
+   deploy the source. The release phase applies store and JWT blacklist
+   migrations before the new web release starts.
 3. Run `python backend/manage.py migrate` in a one-off application process
    (for example, `heroku run python backend/manage.py migrate -a <app-name>`).
    Create an admin account in a separate one-off process if needed.

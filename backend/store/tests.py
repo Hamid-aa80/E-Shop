@@ -7,15 +7,19 @@ import os
 import runpy
 import time
 from tempfile import TemporaryDirectory
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.db import close_old_connections, connections
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
 from rest_framework.test import APIClient
-from .models import Cart, CartItem, Category, Order, OrderItem, Product
+from .models import AuthenticationAttempt, Cart, CartItem, Category, Order, OrderItem, Product
 from .payments import PaymentProviderError, create_stripe_checkout
+from .throttling import AuthenticationRateThrottle
 
 
 class DatabaseSettingsTests(SimpleTestCase):
@@ -80,6 +84,35 @@ class SecuritySettingsTests(SimpleTestCase):
     def test_invalid_debug_value_is_rejected(self):
         with self.assertRaisesMessage(ImproperlyConfigured, 'DEBUG must be either true or false.'):
             self.load_settings({'SECRET_KEY': 'test-only-key', 'DEBUG': 'yes'})
+
+    def test_https_security_settings_follow_debug_mode(self):
+        for value, enabled in (('false', True), ('true', False)):
+            settings = self.load_settings({'SECRET_KEY': 'test-only-key', 'DEBUG': value})
+            with self.subTest(debug=value):
+                self.assertEqual(settings['SECURE_SSL_REDIRECT'], enabled)
+                self.assertEqual(settings['SESSION_COOKIE_SECURE'], enabled)
+                self.assertEqual(settings['CSRF_COOKIE_SECURE'], enabled)
+                self.assertEqual(settings['SECURE_HSTS_SECONDS'], 31536000 if enabled else 0)
+
+    @override_settings(
+        SECURE_SSL_REDIRECT=True,
+        SECURE_HSTS_SECONDS=31536000,
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    )
+    def test_https_redirect_and_proxy_security_header(self):
+        response = self.client.get('/api/cart/', HTTP_HOST='e-shop-94afb17ebb6e.herokuapp.com')
+        self.assertEqual(response.status_code, 301)
+        self.assertTrue(response['Location'].startswith('https://'))
+        response = self.client.get(
+            '/api/cart/', HTTP_HOST='e-shop-94afb17ebb6e.herokuapp.com', HTTP_X_FORWARDED_PROTO='https',
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertIn('max-age=31536000', response['Strict-Transport-Security'])
+        response = self.client.options(
+            '/api/cart/', HTTP_HOST='e-shop-94afb17ebb6e.herokuapp.com',
+            HTTP_ORIGIN='https://untrusted.example', HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
+        )
+        self.assertEqual(response.status_code, 301)
 
     def test_only_deployed_hostname_is_allowed_in_production(self):
         settings = self.load_settings({'SECRET_KEY': 'test-only-key'})
@@ -198,6 +231,200 @@ class RegistrationTests(TestCase):
                 self.assertFalse(User.objects.filter(username=username).exists())
 
 
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'], SECURE_SSL_REDIRECT=False)
+class BrowserAuthenticationTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='cookie-user', password='strong-test-pass-42')
+        self.client = APIClient(enforce_csrf_checks=True)
+
+    def login(self):
+        csrf = self.client.get('/api/auth/csrf/').data['csrfToken']
+        response = self.client.post('/api/auth/login/', {
+            'username': 'cookie-user', 'password': 'strong-test-pass-42',
+        }, format='json', HTTP_X_CSRFTOKEN=csrf)
+        return response
+
+    def test_cookie_login_requires_csrf_and_never_returns_tokens_in_body(self):
+        response = self.client.post('/api/auth/login/', {
+            'username': 'cookie-user', 'password': 'strong-test-pass-42',
+        }, format='json')
+        self.assertEqual(response.status_code, 403)
+        response = self.login()
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('access', response.data)
+        self.assertNotIn('refresh', response.data)
+        self.assertTrue(response.cookies['access_token']['httponly'])
+        self.assertTrue(response.cookies['refresh_token']['httponly'])
+        self.assertEqual(self.client.get('/api/auth/session/').status_code, 200)
+        self.assertEqual(self.client.post('/api/cart/remove/', {'item_id': 1}).status_code, 403)
+
+    def test_expired_access_can_refresh_and_invalid_cookie_does_not_block_public_api(self):
+        response = self.login()
+        csrf = response.data['csrfToken']
+        self.client.cookies['access_token'] = 'invalid'
+        self.assertEqual(self.client.get('/api/categories/').status_code, 200)
+        self.assertEqual(self.client.get('/api/auth/session/').status_code, 401)
+        self.assertTrue(self.client.get('/api/auth/csrf/').data['hasRefresh'])
+        self.assertEqual(self.client.post('/api/auth/refresh/', {}, HTTP_X_CSRFTOKEN=csrf).status_code, 200)
+        self.assertEqual(self.client.get('/api/auth/session/').status_code, 200)
+
+    @override_settings(DEBUG=False)
+    def test_production_cookies_are_secure(self):
+        response = self.login()
+        self.assertTrue(response.cookies['access_token']['secure'])
+        self.assertTrue(response.cookies['refresh_token']['secure'])
+
+    def test_refresh_rotates_and_logout_revokes_refresh_token(self):
+        login = self.login()
+        csrf = login.data['csrfToken']
+        old_refresh = self.client.cookies['refresh_token'].value
+        self.assertEqual(self.client.post('/api/auth/refresh/', {}).status_code, 403)
+        response = self.client.post('/api/auth/refresh/', {}, HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(response.status_code, 200)
+        new_refresh = self.client.cookies['refresh_token'].value
+        self.assertNotEqual(old_refresh, new_refresh)
+        replay = APIClient().post('/api/token/refresh/', {'refresh': old_refresh}, format='json')
+        self.assertEqual(replay.status_code, 401)
+        self.assertEqual(self.client.post('/api/auth/logout/', {}, HTTP_X_CSRFTOKEN=csrf).status_code, 204)
+        replay = APIClient().post('/api/token/refresh/', {'refresh': new_refresh}, format='json')
+        self.assertEqual(replay.status_code, 401)
+
+    def test_bearer_login_remains_supported(self):
+        response = self.client.post('/api/token/', {
+            'username': 'cookie-user', 'password': 'strong-test-pass-42',
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('access', response.data)
+        self.assertIn('refresh', response.data)
+        bearer = APIClient()
+        bearer.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+        self.assertEqual(bearer.get('/api/cart/').status_code, 200)
+        refresh = self.client.post('/api/token/refresh/', {'refresh': response.data['refresh']}, format='json')
+        self.assertEqual(refresh.status_code, 200)
+        self.assertIn('refresh', refresh.data)
+        blacklist = self.client.post('/api/token/blacklist/', {'refresh': refresh.data['refresh']}, format='json')
+        self.assertEqual(blacklist.status_code, 200)
+        replay = self.client.post('/api/token/refresh/', {'refresh': refresh.data['refresh']}, format='json')
+        self.assertEqual(replay.status_code, 401)
+
+    def test_login_is_rate_limited(self):
+        for _ in range(10):
+            response = self.client.post('/api/token/', {
+                'username': 'cookie-user', 'password': 'wrong-password',
+            }, format='json')
+            self.assertEqual(response.status_code, 401)
+        response = self.client.post('/api/token/', {
+            'username': 'cookie-user', 'password': 'wrong-password',
+        }, format='json')
+        self.assertEqual(response.status_code, 429)
+        self.assertIn('Retry-After', response)
+        AuthenticationAttempt.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+        response = self.client.post('/api/token/', {
+            'username': 'cookie-user', 'password': 'wrong-password',
+        }, format='json')
+        self.assertEqual(response.status_code, 401)
+
+    def test_registration_is_rate_limited_across_clients(self):
+        for _ in range(5):
+            response = APIClient().post('/api/register/', {}, format='json')
+            self.assertEqual(response.status_code, 400)
+        response = APIClient().post('/api/register/', {}, format='json')
+        self.assertEqual(response.status_code, 429)
+
+    def test_login_rejects_untrusted_https_origin(self):
+        csrf = self.client.get('/api/auth/csrf/', secure=True).data['csrfToken']
+        response = self.client.post('/api/auth/login/', {
+            'username': 'cookie-user', 'password': 'strong-test-pass-42',
+        }, format='json', secure=True, HTTP_X_CSRFTOKEN=csrf, HTTP_ORIGIN='https://untrusted.example')
+        self.assertEqual(response.status_code, 403)
+
+    @patch('store.views.get_stripe_checkout')
+    def test_stripe_confirmation_requires_csrf_for_cookie_authentication(self, get_checkout):
+        order = Order.objects.create(
+            user=self.user, name='Customer', address='Address', phone='1234567890',
+            total_amount='12.50', payment_method=Order.PaymentMethod.CARD,
+            payment_reference='cs_example',
+        )
+        get_checkout.return_value = {
+            'client_reference_id': str(order.id), 'metadata': {'order_id': str(order.id)},
+            'amount_total': 1250, 'currency': 'gbp', 'payment_status': 'paid',
+        }
+        csrf = self.login().data['csrfToken']
+        url = f'/api/orders/{order.id}/payment/stripe/confirm/?session_id=cs_example'
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.assertEqual(self.client.post(url, HTTP_X_CSRFTOKEN=csrf).status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+        bearer = APIClient()
+        token = bearer.post('/api/token/', {
+            'username': 'cookie-user', 'password': 'strong-test-pass-42',
+        }, format='json').data['access']
+        bearer.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        self.assertEqual(bearer.get(url).status_code, 200)
+
+    @override_settings(
+        DEBUG=False,
+        CORS_ALLOWED_ORIGINS=['https://frontend.example'],
+        CSRF_TRUSTED_ORIGINS=['https://frontend.example'],
+    )
+    def test_trusted_cross_origin_cookie_login_and_write(self):
+        origin = 'https://frontend.example'
+        csrf = self.client.get('/api/auth/csrf/', secure=True, HTTP_ORIGIN=origin).data['csrfToken']
+        response = self.client.post('/api/auth/login/', {
+            'username': 'cookie-user', 'password': 'strong-test-pass-42',
+        }, format='json', secure=True, HTTP_ORIGIN=origin, HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Access-Control-Allow-Origin'], origin)
+        self.assertEqual(response['Access-Control-Allow-Credentials'], 'true')
+        self.assertEqual(response.cookies['access_token']['samesite'], 'None')
+        csrf = response.data['csrfToken']
+        response = self.client.post('/api/cart/remove/', {'item_id': 1}, format='json',
+                                    secure=True, HTTP_ORIGIN=origin, HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(response.status_code, 404)
+
+    def test_account_rate_limit_applies_across_ip_addresses(self):
+        for index in range(20):
+            response = self.client.post('/api/token/', {
+                'username': 'cookie-user', 'password': 'wrong-password',
+            }, format='json', REMOTE_ADDR=f'192.0.2.{index + 1}')
+            self.assertEqual(response.status_code, 401)
+        response = self.client.post('/api/token/', {
+            'username': 'cookie-user', 'password': 'wrong-password',
+        }, format='json', REMOTE_ADDR='192.0.2.21')
+        self.assertEqual(response.status_code, 429)
+
+    def test_rate_limit_uses_the_trusted_proxy_client_address(self):
+        for index in range(10):
+            response = self.client.post('/api/token/', {
+                'username': 'cookie-user', 'password': 'wrong-password',
+            }, format='json', HTTP_X_FORWARDED_FOR=f'203.0.113.{index + 1}, 192.0.2.1')
+            self.assertEqual(response.status_code, 401)
+        response = self.client.post('/api/token/', {
+            'username': 'cookie-user', 'password': 'wrong-password',
+        }, format='json', HTTP_X_FORWARDED_FOR='203.0.113.11, 192.0.2.1')
+        self.assertEqual(response.status_code, 429)
+
+
+@skipUnlessDBFeature('has_select_for_update')
+class RateLimitConcurrencyTests(TransactionTestCase):
+    def test_concurrent_requests_cannot_exceed_limit(self):
+        barrier = Barrier(10)
+
+        def consume(_):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                return AuthenticationRateThrottle().consume('test', 'same-client', 5, 60)
+            finally:
+                connections.close_all()
+
+        with patch('store.throttling.secrets.randbelow', return_value=1):
+            with ThreadPoolExecutor(max_workers=10) as pool:
+                results = list(pool.map(consume, range(10)))
+        self.assertEqual(sum(results), 5)
+
+
 class CartAuthorizationTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='customer', password='test-password')
@@ -224,7 +451,7 @@ class CartAuthorizationTests(TestCase):
         self.assertFalse(CartItem.objects.filter(id=self.item.id).exists())
 
     def test_other_customers_item_cannot_be_updated_or_removed(self):
-        for quantity in (4, 0):
+        for quantity in (4,):
             with self.subTest(quantity=quantity):
                 response = self.client.post('/api/cart/update/', {
                     'item_id': self.other_item.id, 'quantity': quantity,
@@ -236,6 +463,22 @@ class CartAuthorizationTests(TestCase):
         response = self.client.post('/api/cart/remove/', {'item_id': self.other_item.id})
         self.assertEqual(response.status_code, 404)
         self.assertTrue(CartItem.objects.filter(id=self.other_item.id, quantity=3).exists())
+
+    def test_invalid_inputs_do_not_modify_cart(self):
+        for quantity in ('invalid', 0, -1, 2147483648):
+            with self.subTest(quantity=quantity):
+                response = self.client.post('/api/cart/update/', {
+                    'item_id': self.item.id, 'quantity': quantity,
+                })
+                self.assertEqual(response.status_code, 400)
+                self.item.refresh_from_db()
+                self.assertEqual(self.item.quantity, 2)
+        for endpoint, field in (('add', 'product_id'), ('update', 'item_id'), ('remove', 'item_id')):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(f'/api/cart/{endpoint}/', {field: 'invalid', 'quantity': 1})
+                self.assertEqual(response.status_code, 400)
+        response = self.client.post('/api/cart/add/', {'product_id': self.item.product_id + 1000})
+        self.assertEqual(response.status_code, 404)
 
     def test_missing_items_are_not_found(self):
         for endpoint in ('update', 'remove'):

@@ -8,10 +8,13 @@ from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework.response import Response
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.contrib.auth.models import User
 from .serializers import (
+    CartItemIdSerializer,
+    CartProductSerializer,
+    CartQuantitySerializer,
     CreateOrderSerializer,
     OrderHistorySerializer,
     RegisterSerializer,
@@ -32,6 +35,8 @@ from .payments import (
     refund_stripe_order,
     verify_stripe_webhook,
 )
+from .authentication import CookieJWTAuthentication
+from .throttling import AuthenticationRateThrottle
 
 @api_view(['GET'])
 def get_products(request):
@@ -67,8 +72,9 @@ def get_cart(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def add_to_cart(request):
-    product_id = request.data.get('product_id')
-    product = Product.objects.get(id=product_id)
+    serializer = CartProductSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    product = get_object_or_404(Product, id=serializer.validated_data['product_id'])
     cart, created = Cart.objects.get_or_create(user=request.user)
     item, created = CartItem.objects.get_or_create(cart=cart, product=product)
     if not created:
@@ -80,17 +86,10 @@ def add_to_cart(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def update_cart_quantity(request):
-    item_id = request.data.get('item_id')
-    quantity = request.data.get('quantity')
-    
-    if not item_id or quantity is None:
-        return Response({'error': 'Item ID and quantity are required'}, status=400)
-    
-    item = get_object_or_404(CartItem, id=item_id, cart__user=request.user)
-    if int(quantity) < 1:
-        item.delete()
-        return Response({'error': 'quantity must be at least 1'}, status=400)
-    item.quantity = quantity
+    serializer = CartQuantitySerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    item = get_object_or_404(CartItem, id=serializer.validated_data['item_id'], cart__user=request.user)
+    item.quantity = serializer.validated_data['quantity']
     item.save()
     serializer = CartSerializer(item)
     return Response(serializer.data)
@@ -99,8 +98,9 @@ def update_cart_quantity(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def remove_from_cart(request):
-    item_id = request.data.get('item_id')
-    item = get_object_or_404(CartItem, id=item_id, cart__user=request.user)
+    serializer = CartItemIdSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    item = get_object_or_404(CartItem, id=serializer.validated_data['item_id'], cart__user=request.user)
     item.delete()
     return Response({'message': 'Item removed from cart'})
 
@@ -240,9 +240,15 @@ def cancel_order(request, pk):
     return Response(OrderHistorySerializer(order).data)
 
 
-@api_view(['GET'])
+@api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 def confirm_stripe_payment(request, pk):
+    if (
+        request.method == 'GET'
+        and isinstance(request.successful_authenticator, CookieJWTAuthentication)
+        and not request.headers.get('Authorization')
+    ):
+        return Response({'error': 'Use POST for cookie authentication.'}, status=405, headers={'Allow': 'POST'})
     with transaction.atomic():
         order = get_object_or_404(
             Order.objects.select_for_update(),
@@ -354,7 +360,9 @@ def stripe_webhook(request):
 
         
 @api_view(['POST'])
+@authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([AuthenticationRateThrottle])
 def register_view(request):
     serializer = RegisterSerializer(data=request.data)
     if serializer.is_valid():

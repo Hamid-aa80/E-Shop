@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
 import ProductList from "./pages/productList";
 import ProductDetail from "./pages/productDetaills";
 import Navbar from "./components/Navbar";
@@ -10,8 +11,10 @@ import PrivateRoute from "./components/privateRouter";
 import Login from "./pages/Login";
 import Signup from "./pages/Singup";
 import OrderHistoryPage from "./pages/OrderHistoryPage";
+import { initializeAuth } from "./utils/auth";
 
 function App() {
+ useEffect(() => { initializeAuth(); }, []);
  return (
     <Router>
       <div className="flex min-h-screen flex-col">

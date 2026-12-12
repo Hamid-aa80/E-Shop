@@ -45,6 +45,7 @@ function OrderHistoryPage() {
         if (payment === "stripe" && sessionId) {
           response = await authFetch(
             `${BASEURL}/api/orders/${orderId}/payment/stripe/confirm/?session_id=${encodeURIComponent(sessionId)}`,
+            { method: "POST" },
           );
         } else if (payment === "paypal") {
           response = await authFetch(

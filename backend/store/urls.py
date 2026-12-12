@@ -1,11 +1,34 @@
 from django.urls import path  
 from . import views
-from  rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
+from .throttling import AuthenticationRateThrottle
+from .authentication import LockedTokenBlacklistSerializer, LockedTokenRefreshSerializer
+from . import auth_views
+
+
+class ThrottledTokenObtainPairView(TokenObtainPairView):
+    throttle_classes = [AuthenticationRateThrottle]
+
+
+class ThrottledTokenRefreshView(TokenRefreshView):
+    throttle_classes = [AuthenticationRateThrottle]
+    serializer_class = LockedTokenRefreshSerializer
+
+
+class ThrottledTokenBlacklistView(TokenBlacklistView):
+    throttle_classes = [AuthenticationRateThrottle]
+    serializer_class = LockedTokenBlacklistSerializer
 
 urlpatterns = [
     path('register/', views.register_view),
-    path('token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'), 
+    path('token/', ThrottledTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('token/refresh/', ThrottledTokenRefreshView.as_view(), name='token_refresh'),
+    path('token/blacklist/', ThrottledTokenBlacklistView.as_view(), name='token_blacklist'),
+    path('auth/csrf/', auth_views.csrf_token),
+    path('auth/login/', auth_views.browser_login),
+    path('auth/refresh/', auth_views.browser_refresh),
+    path('auth/logout/', auth_views.browser_logout),
+    path('auth/session/', auth_views.browser_session),
     path('products/', views.get_products),
     path('products/<int:pk>/', views.get_product),
     path('categories/', views.get_categories),

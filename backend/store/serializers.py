@@ -38,6 +38,18 @@ class CartSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+class CartItemIdSerializer(serializers.Serializer):
+    item_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+
+
+class CartQuantitySerializer(CartItemIdSerializer):
+    quantity = serializers.IntegerField(min_value=1, max_value=2147483647)
+
+
+class CartProductSerializer(serializers.Serializer):
+    product_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+
+
 class CreateOrderSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200)
     address = serializers.CharField()

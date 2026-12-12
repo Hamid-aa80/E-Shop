@@ -2,13 +2,14 @@ import { useCart } from "../context/CartContext.jsx";
 import { Link } from "react-router-dom";
 
 function Cartpage() {
-  const { cartItems, total, removeFromCart, updateQuantity } = useCart();
+  const { cartItems, total, cartError, removeFromCart, updateQuantity } = useCart();
   const BASEURL = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   console.log("cartItems", cartItems);
 
   return (
     <div className="pt-20 min-h-screen p-8">
       <h1 className="text-3xl font-bold mb-6 text-center text-white">Your Cart</h1>
+      {cartError && <p role="alert" className="text-red-300 text-center">{cartError}</p>}
       {cartItems.length === 0 ? (
         <p className="text-center text-white">Your cart is empty.</p>
       ) : (

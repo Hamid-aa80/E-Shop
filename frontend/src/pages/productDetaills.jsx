@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useCart } from "../context/CartContext.jsx";
+import { useAuth } from "../utils/auth";
 
 function ProductDetaills() {
   const { id } = useParams();
@@ -8,7 +9,8 @@ function ProductDetaills() {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const { addToCart } = useCart();
+  const { addToCart, cartError } = useCart();
+  const { status: authStatus } = useAuth();
 
   useEffect(() => {
     fetch(`${BASE_URL}/api/products/${id}/`)
@@ -37,13 +39,12 @@ function ProductDetaills() {
   if (!product) {
     return <div className="text-white">Product not found.</div>;
   }
-  const handleAddToCartClick = () => {
-    if (!localStorage.getItem("access_Token")) {
+  const handleAddToCartClick = async () => {
+    if (authStatus !== "authenticated") {
       window.location.href = "/login";
       return;
     }
-    addToCart(product);
-    alert("Product added to cart!");
+    if (await addToCart(product)) alert("Product added to cart!");
   };
 
   return (
@@ -72,6 +73,7 @@ function ProductDetaills() {
                 className="inline-block ml-2"
               />
             </button>
+            {cartError && <p role="alert" className="text-red-700">{cartError}</p>}
             {/* Home button */}
             <div className="mt-4">
               <a href="/" className="text-blue-800 hover:underline">

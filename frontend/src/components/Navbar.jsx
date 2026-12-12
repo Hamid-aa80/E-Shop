@@ -1,16 +1,22 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
-import { clearToken, getAccessToken } from "../utils/auth";
+import { logout, useAuth } from "../utils/auth";
 
 function Navbar() {
   const { cartItems } = useCart();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
-  const isLoggedIn = !!getAccessToken();
-  const handleLogout = () => {
-    clearToken();
-    navigate("/login");
+  const { status: authStatus } = useAuth();
+  const isLoggedIn = authStatus === "authenticated";
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate("/login");
+    } catch (error) {
+      console.error("Logout failed:", error);
+      alert("Unable to sign out. Please try again.");
+    }
   };
   return (
     <nav className="bg-[#85ced1] shadow-md px-6 py-4 flex flex-wrap justify-between items-center gap-x-6 gap-y-3">

@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { saveToken } from "../utils/auth";
+import { login } from "../utils/auth";
 
 function Login() {
-  const BASE = import.meta.env.VITE_DJANGO_BASE_URL ?? "";
   const [form, setForm] = useState({ username: "", password: "" });
   const [msg, setMsg] = useState("");
   const navigate = useNavigate();
@@ -16,23 +15,11 @@ function Login() {
     e.preventDefault();
     setMsg("");
     try{
-      const response = await fetch(`${BASE}/api/token/`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-    },
-    body: JSON.stringify(form),
-    });
-    const data = await response.json();
-    if(response.ok){
-      saveToken(data);
+      await login(form);
       setMsg("Login successful! Redirecting...");
       setTimeout(() => navigate("/"), 800);
-    } else {
-      setMsg(data.detail || "Login failed. Please try again.");
-    }
   } catch (error) {
-    setMsg("An error occurred. Please try again.");
+    setMsg(error.message || "An error occurred. Please try again.");
   } 
   };
   return (
