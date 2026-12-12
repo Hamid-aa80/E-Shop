@@ -150,7 +150,8 @@ DEBUG=true
 ```
 
 `DEBUG=true` enables local debugging and localhost access. Debugging defaults to
-off; only `true` and `false` are accepted.
+off; only `true` and `false` are accepted (case-insensitively). Invalid values
+prevent Django from starting.
 
 Generate a unique local Django secret and append it to that file:
 
@@ -388,7 +389,14 @@ before deploying. Django refuses to start if it is missing or empty. Rotating
 the key invalidates existing sessions, JWTs, password reset links, and other
 signed data. Do not retain the previously exposed key as a fallback.
 Leave `DEBUG` unset or set it to `false` in Heroku; never enable it in
-production.
+production. After deploying, check the effective Django setting without
+displaying secrets:
+
+```sh
+heroku run --no-tty -a e-shop -- python backend/manage.py shell -c "from django.conf import settings; print('DEBUG:', settings.DEBUG)"
+```
+
+The output must show `DEBUG: False`.
 
 Configure the Stripe webhook endpoint `/api/payments/stripe/webhook/` to receive
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and
