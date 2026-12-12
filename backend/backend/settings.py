@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'corsheaders',
     'rest_framework',
     'rest_framework_simplejwt',
     'store',
@@ -167,8 +168,11 @@ FRONTEND_URL = os.getenv('FRONTEND_URL', '').strip()
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 PAYMENT_CURRENCY = os.getenv('PAYMENT_CURRENCY', 'GBP').strip().upper()
 
-CORS_ALLOW_ALL_ORIGINS = [
-    'http://localhost:3000',
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv('CORS_ALLOWED_ORIGINS', '').split(',')
+    if origin.strip()
 ]
 
 MEDIA_URL = '/media/'

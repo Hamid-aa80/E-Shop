@@ -204,8 +204,10 @@ npm run dev
 Vite prints the local URL when it starts. By default, its development server
 proxies `/api/` and `/media/` requests to Django at `http://127.0.0.1:8000`. To use a
 different backend, set `VITE_DJANGO_BASE_URL` in `frontend/.env` to its origin
-without `/api` (for example `http://127.0.0.1:8000`) and configure Django CORS
-for the Vite origin. When unset, requests use the same origin as the storefront.
+without `/api` (for example `http://127.0.0.1:8000`) and add the Vite origin
+to `CORS_ALLOWED_ORIGINS` in `backend/.env`, for example
+`CORS_ALLOWED_ORIGINS=http://localhost:5173`. When unset, frontend requests use
+the same origin as the storefront and the Vite proxy needs no CORS allowlist.
 
 Other frontend commands:
 
@@ -367,9 +369,6 @@ the actual changes.
 
 - Ensure generated store migrations are included in version control before
   deploying; a fresh checkout may otherwise need them generated locally.
-- CORS is misconfigured: `CORS_ALLOW_ALL_ORIGINS` is a nonempty list rather
-  than a boolean, which currently allows all origins. Configure an explicit
-  allowlist before using a separate frontend origin in production.
 - Configure payment provider credentials before accepting online payments.
 - Heroku's dyno filesystem is ephemeral and not shared across dynos. Uploaded
   product images need persistent media storage and appropriate serving
@@ -402,6 +401,13 @@ heroku run --no-tty -a e-shop -- python backend/manage.py shell -c "from django.
 ```
 
 The output must show `DEBUG: False`.
+
+Cross-origin access is disabled by default. If a separate frontend needs the
+API, set Heroku's `CORS_ALLOWED_ORIGINS` config var to a comma-separated list
+of trusted browser origins, such as `https://shop.example.com`. Include the
+scheme and any port, but no path or trailing slash. The same-origin Heroku
+storefront does not require this setting. CORS is not a substitute for API
+authentication and authorization.
 
 Configure the Stripe webhook endpoint `/api/payments/stripe/webhook/` to receive
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and

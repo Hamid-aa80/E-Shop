@@ -81,6 +81,40 @@ class SecuritySettingsTests(SimpleTestCase):
         with self.assertRaisesMessage(ImproperlyConfigured, 'DEBUG must be either true or false.'):
             self.load_settings({'SECRET_KEY': 'test-only-key', 'DEBUG': 'yes'})
 
+    def test_cors_preflight_only_allows_configured_origins(self):
+        for configured, allowed in (
+            ('', []),
+            (' https://shop.example, http://localhost:5173 ', [
+                'https://shop.example', 'http://localhost:5173',
+            ]),
+        ):
+            settings = self.load_settings({
+                'SECRET_KEY': 'test-only-key',
+                'CORS_ALLOWED_ORIGINS': configured,
+            })
+            self.assertIs(settings['CORS_ALLOW_ALL_ORIGINS'], False)
+            self.assertEqual(settings['CORS_ALLOWED_ORIGINS'], allowed)
+            with override_settings(
+                CORS_ALLOW_ALL_ORIGINS=settings['CORS_ALLOW_ALL_ORIGINS'],
+                CORS_ALLOWED_ORIGINS=settings['CORS_ALLOWED_ORIGINS'],
+            ):
+                for origin in ('https://shop.example', 'http://localhost:5173', 'https://untrusted.example'):
+                    with self.subTest(configured=configured, origin=origin):
+                        response = self.client.options(
+                            '/api/cart/',
+                            HTTP_ORIGIN=origin,
+                            HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
+                            HTTP_ACCESS_CONTROL_REQUEST_HEADERS='authorization,content-type',
+                        )
+                        self.assertEqual(response.get('Access-Control-Allow-Origin'), origin if origin in allowed else None)
+                        if origin in allowed:
+                            self.assertIn('POST', response['Access-Control-Allow-Methods'])
+                            self.assertIn('authorization', response['Access-Control-Allow-Headers'])
+                        response = self.client.get('/api/cart/', HTTP_ORIGIN=origin)
+                        self.assertEqual(response.status_code, 401)
+                        self.assertEqual(response.get('Access-Control-Allow-Origin'), origin if origin in allowed else None)
+                self.assertEqual(self.client.get('/api/cart/').status_code, 401)
+
 
 class StorefrontTests(SimpleTestCase):
     def test_storefront_routes_serve_frontend_without_masking_api_404s(self):
