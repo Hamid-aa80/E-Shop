@@ -441,16 +441,27 @@ If the Heroku database has no admin account, create one interactively:
 heroku run python backend/manage.py createsuperuser -a e-shop
 ```
 
-To deploy committed changes using Heroku Git, configure the remote and push
-the branch. If the Heroku app also deploys from GitHub, push the same changes
-to the configured GitHub branch so a later deployment does not restore older
-code:
+To publish changes from the local `main` branch, review and commit only the
+intended files, then push to GitHub and Heroku:
 
 ```sh
-heroku git:remote -a e-shop
+git status
+# Stage the files you changed, for example:
+git add README.md backend/backend/settings.py
+git commit -m "Describe your changes"
 git push origin main
+
+# Configure the Heroku remote if it is not already present:
+heroku git:remote -a e-shop
 git push heroku main
 ```
+
+The GitHub and Heroku pushes are separate: deploying to Heroku does not update
+GitHub. Keep both in sync so a later GitHub deployment cannot restore older
+code. If Heroku automatically deploys the GitHub `main` branch, the GitHub push
+triggers a deployment; a separate Heroku push may trigger another build.
+If a push is rejected because the remote has newer commits, reconcile those
+changes before retrying instead of forcing the push. Never stage `.env` files.
 
 Run the migration command above after deploying changes that include
 migrations. A newly provisioned database starts empty; add categories and
