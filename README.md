@@ -275,8 +275,10 @@ All routes below are prefixed with `/api/`. Cart and order routes require an
 These are the defined routes, not a guarantee that every flow currently works.
 
 Registration applies Django's configured password validators, including
-minimum length, common and numeric password checks, and similarity to the
-username or email. Validation errors are returned under the `password` field.
+an eight-character minimum, common and numeric password checks, and similarity
+to the username or email. Rejected passwords receive HTTP 400 with a list of
+messages under the `password` field; the signup form displays those messages.
+The `password` and `password2` fields must also match.
 
 For cart changes, use the cart item's `id` from `GET /api/cart/` (not the
 product ID). Send JSON with `{"item_id": 1, "quantity": 2}` to `cart/update/`,
