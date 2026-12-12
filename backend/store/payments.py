@@ -4,7 +4,7 @@ import logging
 import os
 from decimal import Decimal, InvalidOperation
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from django.conf import settings
@@ -150,7 +150,17 @@ def refund_stripe_order(order):
 
 
 def _paypal_api_base():
-    return os.getenv('PAYPAL_API_BASE_URL', 'https://api-m.sandbox.paypal.com').rstrip('/')
+    base_url = os.getenv('PAYPAL_API_BASE_URL', 'https://api-m.sandbox.paypal.com').rstrip('/')
+    parsed = urlsplit(base_url)
+    if (
+        parsed.scheme != 'https'
+        or parsed.netloc.lower() not in ('api-m.sandbox.paypal.com', 'api-m.paypal.com')
+        or parsed.path not in ('', '/')
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise PaymentConfigurationError('PayPal API base URL must use an official HTTPS endpoint.')
+    return base_url
 
 
 def _paypal_access_token():
@@ -203,7 +213,7 @@ def create_paypal_checkout(order, base_url):
             'custom_id': str(order.id),
             'amount': {
                 'currency_code': settings.PAYMENT_CURRENCY,
-                'value': f'{order.total_amount:.2f}',
+                'value': f'{Decimal(order.total_amount):.2f}',
             },
         }],
         'application_context': {
@@ -228,7 +238,7 @@ def create_paypal_checkout(order, base_url):
     )
     if not response.get('id') or not approval_url:
         raise PaymentProviderError('PayPal did not return an approval link.')
-    return response
+    return {'id': response['id'], 'url': approval_url}
 
 
 def capture_paypal_order(order):
@@ -260,7 +270,10 @@ def capture_paypal_order(order):
         captured_amount = Decimal(amount.get('value', '0'))
     except (InvalidOperation, TypeError) as error:
         raise PaymentProviderError('PayPal returned an invalid payment amount.') from error
-    if amount.get('currency_code') != settings.PAYMENT_CURRENCY or captured_amount != order.total_amount:
+    if (
+        amount.get('currency_code') != settings.PAYMENT_CURRENCY
+        or captured_amount != Decimal(order.total_amount)
+    ):
         raise PaymentProviderError('The PayPal payment amount does not match the order.')
     if not capture.get('id'):
         raise PaymentProviderError('PayPal did not return a capture reference.')

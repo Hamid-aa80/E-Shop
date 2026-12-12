@@ -219,17 +219,30 @@ npm run preview
 
 ### Checkout and payments
 
-At checkout, customers enter their delivery details and choose cash on delivery
-or Stripe Checkout. Cash orders are payable on delivery. Stripe redirects the
-customer to a hosted payment page; the available payment options are managed in
-the Stripe Dashboard. Direct PayPal checkout is not available for new orders.
+At checkout, customers enter their delivery details and choose cash on delivery,
+Stripe Checkout, or PayPal. Cash orders are payable on delivery. Stripe and
+PayPal redirect the customer to their hosted checkout pages; Stripe payment
+options are managed in the Stripe Dashboard. The server captures PayPal payment
+after the customer approves and returns to the storefront.
+
+Stripe credentials are server-side environment variables:
+`STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. PayPal checkout, capture, and
+refund paths use `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET`;
+`PAYPAL_API_BASE_URL` is optional and defaults to PayPal's sandbox API. For
+production PayPal API calls, configure the live endpoint
+`https://api-m.paypal.com` and live credentials. Only the official PayPal
+sandbox and live HTTPS API endpoints are accepted.
+Set these in local `backend/.env` or the hosting provider's config vars, never
+in frontend `VITE_` variables or committed files. `.env.example` contains only
+empty placeholders and the sandbox endpoint.
 
 The server calculates the order total from the cart. It creates a pending Stripe
-order and clears the cart after creating a Checkout Session; if session creation
-fails, the cart is retained. A cancelled or failed payment leaves the order
-unpaid in order history. Signed webhooks update Stripe payments to paid or failed,
-including delayed payments. Customers can request cancellation within 24 hours;
-payment processing or refund errors can prevent cancellation.
+online order and clears the cart after successfully creating its provider
+checkout; if session creation fails, the cart is retained. A cancelled or failed
+payment leaves the order unpaid in order history. Signed webhooks update Stripe
+payments to paid or failed, including delayed payments. Customers can request
+cancellation within 24 hours; payment processing or refund errors can prevent
+cancellation.
 
 For local Stripe sandbox testing:
 
@@ -246,6 +259,13 @@ For local Stripe sandbox testing:
    and restart Django so Stripe returns customers to the storefront.
 5. Place a sandbox order and check its payment status in order history. Keep
    the listener running to receive webhook events.
+
+For local PayPal sandbox testing, set `PAYPAL_CLIENT_ID` and
+`PAYPAL_CLIENT_SECRET` from a PayPal sandbox REST app in `backend/.env`; leave
+`PAYPAL_API_BASE_URL` at its sandbox default. Choose PayPal at checkout, approve
+the payment using a PayPal sandbox buyer account, and return to the storefront.
+The order should show as paid only after the backend successfully captures the
+approved PayPal order.
 
 ## API routes
 
@@ -360,8 +380,17 @@ Django's test runner uses a separate test database; the PostgreSQL user needs
 permission to create it. Tests cover storefront routes, registration, checkout
 order creation, cart ownership checks, mocked provider checkout/confirmation,
 customer-scoped order history, and the 24-hour cancellation and refund paths.
-Stripe tests also cover rejected PayPal orders, session failures that preserve
-the cart, and signed webhook handling for delayed payment outcomes.
+Payment tests also cover provider failures preserving the cart, PayPal order
+creation using the server-calculated total, capture amount and currency checks,
+and signed Stripe webhook handling for delayed payment outcomes.
+
+On December 12, 2026, `python manage.py test store.tests.OrderWorkflowTests`
+passed all 22 tests. These cover Stripe Checkout request creation and signed
+webhook payment transitions, plus PayPal checkout and capture flows with
+provider calls mocked. This is automated integration-flow evidence, not a live
+payment: the tests do not contact Stripe or PayPal or move funds. Follow the
+sandbox steps above for real provider testing before configuring live
+credentials.
 
 Database configuration tests also cover `DATABASE_URL` precedence, rejection
 of an empty URL, and the individual `DB_*` settings fallback.

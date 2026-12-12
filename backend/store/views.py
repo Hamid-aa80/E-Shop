@@ -27,6 +27,7 @@ from .payments import (
     PaymentConfigurationError,
     PaymentProviderError,
     capture_paypal_order,
+    create_paypal_checkout,
     create_stripe_checkout,
     expire_stripe_checkout,
     get_stripe_checkout,
@@ -140,6 +141,12 @@ def create_order(request):
             if order.payment_method == Order.PaymentMethod.CARD:
                 return_base_url = settings.FRONTEND_URL or request.build_absolute_uri('/')
                 session = create_stripe_checkout(order, return_base_url)
+                order.payment_reference = session['id']
+                order.save(update_fields=['payment_reference'])
+                checkout_url = session['url']
+            elif order.payment_method == Order.PaymentMethod.PAYPAL:
+                return_base_url = settings.FRONTEND_URL or request.build_absolute_uri('/')
+                session = create_paypal_checkout(order, return_base_url)
                 order.payment_reference = session['id']
                 order.save(update_fields=['payment_reference'])
                 checkout_url = session['url']

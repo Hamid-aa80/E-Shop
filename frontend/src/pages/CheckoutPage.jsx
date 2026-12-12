@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { authFetch } from "../utils/auth";
 import { useCart } from "../context/CartContext";
@@ -17,6 +17,27 @@ function CheckoutPage() {
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
+  const [paypalAvailable, setPaypalAvailable] = useState(false);
+  const [paypalCheckFailed, setPaypalCheckFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${BASEURL}/api/payments/configuration/`)
+      .then((response) => {
+        if (!response.ok) throw new Error("Unable to check payment configuration.");
+        return response.json();
+      })
+      .then((configuration) => {
+        if (active) setPaypalAvailable(configuration.paypal?.configured === true);
+      })
+      .catch(() => {
+        if (active) setPaypalCheckFailed(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [BASEURL]);
 
   const handleChange = (e) => {
     setForm({
@@ -43,6 +64,14 @@ function CheckoutPage() {
         if (form.payment_method === "CreditCard") {
           if (!data.checkout_url) {
             setMessage("The order was created, but Stripe did not return a checkout link.");
+            return;
+          }
+          window.location.assign(data.checkout_url);
+          return;
+        }
+        if (form.payment_method === "PayPal") {
+          if (!data.checkout_url) {
+            setMessage("The order was created, but PayPal did not return an approval link.");
             return;
           }
           window.location.assign(data.checkout_url);
@@ -132,13 +161,37 @@ function CheckoutPage() {
               />
               <span>Pay securely with Stripe</span>
             </label>
+            {paypalAvailable && (
+              <label className="flex items-center gap-3 rounded-lg border p-3">
+                <input
+                  type="radio"
+                  name="payment_method"
+                  value="PayPal"
+                  checked={form.payment_method === "PayPal"}
+                  onChange={handleChange}
+                  className="accent-blue-600"
+                />
+                <span>Pay with PayPal</span>
+              </label>
+            )}
           </fieldset>
+          {paypalCheckFailed && (
+            <p className="text-sm text-red-700" role="alert">
+              PayPal availability could not be checked. Refresh the page to retry.
+            </p>
+          )}
           <button
             type="submit"
             disabled={loading || cartItems.length === 0}
             className="w-full rounded-lg bg-blue-600 p-2 text-white transition duration-300 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Processing..." : form.payment_method === "COD" ? "Place order" : "Continue to Stripe"}
+            {loading
+              ? "Processing..."
+              : form.payment_method === "COD"
+                ? "Place order"
+                : form.payment_method === "PayPal"
+                  ? "Continue to PayPal"
+                  : "Continue to Stripe"}
           </button>
           {message && (
             <p className="mt-4 text-center font-semibold text-red-700" role="alert">

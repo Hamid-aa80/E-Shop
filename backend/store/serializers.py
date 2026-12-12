@@ -58,6 +58,7 @@ class CreateOrderSerializer(serializers.Serializer):
         choices=(
             (Order.PaymentMethod.CASH_ON_DELIVERY, 'Cash on delivery'),
             (Order.PaymentMethod.CARD, 'Stripe'),
+            (Order.PaymentMethod.PAYPAL, 'PayPal'),
         ),
         default=Order.PaymentMethod.CASH_ON_DELIVERY,
     )

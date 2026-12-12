@@ -1,5 +1,6 @@
 from pathlib import Path
 from datetime import timedelta
+import base64
 import hashlib
 import hmac
 import json
@@ -18,7 +19,14 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_
 from django.utils import timezone
 from rest_framework.test import APIClient
 from .models import AuthenticationAttempt, Cart, CartItem, Category, Order, OrderItem, Product
-from .payments import PaymentProviderError, create_stripe_checkout
+from .payments import (
+    PaymentConfigurationError,
+    PaymentProviderError,
+    _paypal_access_token,
+    capture_paypal_order,
+    create_paypal_checkout,
+    create_stripe_checkout,
+)
 from .throttling import AuthenticationRateThrottle
 
 
@@ -536,7 +544,37 @@ class OrderWorkflowTests(TestCase):
             ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'],
         )
 
-    def test_paypal_is_rejected_without_clearing_cart(self):
+    @patch.dict(os.environ, {
+        'PAYPAL_CLIENT_ID': 'sandbox-client-id',
+        'PAYPAL_CLIENT_SECRET': 'sandbox-client-secret',
+        'PAYPAL_API_BASE_URL': 'https://api-m.sandbox.paypal.com',
+    })
+    @patch('store.payments._request_json')
+    def test_paypal_oauth_uses_environment_credentials(self, request_json):
+        request_json.return_value = {'access_token': 'sandbox-access-token'}
+
+        self.assertEqual(_paypal_access_token(), 'sandbox-access-token')
+
+        request_args, request_kwargs = request_json.call_args
+        self.assertEqual(request_args[0], 'https://api-m.sandbox.paypal.com/v1/oauth2/token')
+        self.assertEqual(
+            request_kwargs['headers']['Authorization'],
+            'Basic ' + base64.b64encode(b'sandbox-client-id:sandbox-client-secret').decode(),
+        )
+
+    @patch.dict(os.environ, {
+        'PAYPAL_CLIENT_ID': 'sandbox-client-id',
+        'PAYPAL_CLIENT_SECRET': 'sandbox-client-secret',
+        'PAYPAL_API_BASE_URL': 'https://attacker.example',
+    })
+    @patch('store.payments._request_json')
+    def test_paypal_rejects_non_paypal_api_hosts_before_sending_credentials(self, request_json):
+        with self.assertRaises(PaymentConfigurationError):
+            _paypal_access_token()
+        request_json.assert_not_called()
+
+    @patch.dict(os.environ, {'PAYPAL_CLIENT_ID': '', 'PAYPAL_CLIENT_SECRET': ''})
+    def test_unconfigured_paypal_preserves_cart_and_does_not_create_order(self):
         response = self.client.post('/api/orders/create/', {
             'name': 'Customer',
             'address': '12 Main Street',
@@ -544,8 +582,8 @@ class OrderWorkflowTests(TestCase):
             'payment_method': 'PayPal',
         }, format='json')
 
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('payment_method', response.json())
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('PAYPAL_CLIENT_ID', response.json()['error'])
         self.assertFalse(Order.objects.exists())
         self.assertTrue(self.cart.items.exists())
 
@@ -584,6 +622,47 @@ class OrderWorkflowTests(TestCase):
         self.assertEqual(order.payment_reference, 'cs_example')
         self.assertEqual(response.json()['checkout_url'], 'https://checkout.stripe.test/session')
         self.assertFalse(self.cart.items.exists())
+
+    @patch('store.views.create_paypal_checkout')
+    def test_paypal_checkout_creates_pending_order_and_redirect(self, create_payment):
+        create_payment.return_value = {
+            'id': 'paypal-order-1',
+            'url': 'https://www.sandbox.paypal.com/checkoutnow?token=paypal-order-1',
+        }
+        response = self.client.post('/api/orders/create/', {
+            'name': 'Customer',
+            'address': '12 Main Street',
+            'phone': '5551234567',
+            'payment_method': 'PayPal',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 201)
+        order = Order.objects.get(pk=response.json()['order_id'])
+        self.assertEqual(order.payment_method, Order.PaymentMethod.PAYPAL)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
+        self.assertEqual(order.payment_reference, 'paypal-order-1')
+        self.assertEqual(
+            response.json()['checkout_url'],
+            'https://www.sandbox.paypal.com/checkoutnow?token=paypal-order-1',
+        )
+        self.assertFalse(self.cart.items.exists())
+        create_payment.assert_called_once()
+
+    @patch.dict(os.environ, {'PAYPAL_CLIENT_ID': '', 'PAYPAL_CLIENT_SECRET': ''})
+    @patch('store.views.create_paypal_checkout', side_effect=PaymentProviderError('PayPal unavailable.'))
+    def test_paypal_provider_failure_rolls_back_order_and_preserves_cart(self, create_payment):
+        response = self.client.post('/api/orders/create/', {
+            'name': 'Customer',
+            'address': '12 Main Street',
+            'phone': '5551234567',
+            'payment_method': 'PayPal',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['error'], 'PayPal unavailable.')
+        self.assertFalse(Order.objects.exists())
+        self.assertTrue(self.cart.items.exists())
+        create_payment.assert_called_once()
 
     @patch.dict(os.environ, {'STRIPE_SECRET_KEY': '', 'STRIPE_WEBHOOK_SECRET': ''})
     def test_unconfigured_stripe_preserves_cart_and_does_not_create_order(self):
@@ -632,6 +711,66 @@ class OrderWorkflowTests(TestCase):
         self.assertEqual(params['metadata']['order_id'], str(order.id))
         self.assertNotIn('payment_method_types', params)
         self.assertIn('{CHECKOUT_SESSION_ID}', params['success_url'])
+
+    @patch.dict(os.environ, {
+        'PAYPAL_CLIENT_ID': 'sandbox-client-id',
+        'PAYPAL_CLIENT_SECRET': 'sandbox-client-secret',
+    })
+    @patch('store.payments._paypal_request')
+    def test_paypal_session_uses_server_total_and_approval_link(self, paypal_request):
+        order = Order.objects.create(
+            user=self.user, total_amount='25.00', name='Customer',
+            address='12 Main Street', phone='5551234567',
+            payment_method=Order.PaymentMethod.PAYPAL,
+        )
+        paypal_request.return_value = {
+            'id': 'paypal-order-1',
+            'links': [{'rel': 'payer-action', 'href': 'https://paypal.test/approve'}],
+        }
+
+        session = create_paypal_checkout(order, 'https://shop.example')
+
+        self.assertEqual(session, {
+            'id': 'paypal-order-1',
+            'url': 'https://paypal.test/approve',
+        })
+        self.assertEqual(paypal_request.call_args.args[0], 'v2/checkout/orders')
+        body = paypal_request.call_args.kwargs['body']
+        self.assertEqual(body['intent'], 'CAPTURE')
+        self.assertEqual(body['purchase_units'][0]['amount']['value'], '25.00')
+        self.assertEqual(body['purchase_units'][0]['amount']['currency_code'], 'GBP')
+        self.assertEqual(body['purchase_units'][0]['custom_id'], str(order.id))
+        self.assertIn('payment=paypal', body['application_context']['return_url'])
+
+    @patch('store.payments._paypal_request')
+    def test_paypal_capture_requires_matching_order_amount_and_currency(self, paypal_request):
+        order = Order.objects.create(
+            user=self.user, total_amount='25.00', name='Customer',
+            address='12 Main Street', phone='5551234567',
+            payment_method=Order.PaymentMethod.PAYPAL,
+            payment_reference='paypal-order-1',
+        )
+        paypal_request.return_value = {
+            'status': 'COMPLETED',
+            'purchase_units': [{
+                'reference_id': str(order.id),
+                'payments': {'captures': [{
+                    'id': 'paypal-capture-1',
+                    'status': 'COMPLETED',
+                    'amount': {'value': '25.00', 'currency_code': 'GBP'},
+                }]},
+            }],
+        }
+
+        self.assertEqual(capture_paypal_order(order), 'paypal-capture-1')
+
+        capture_amount = paypal_request.return_value['purchase_units'][0]['payments']['captures'][0]['amount']
+        capture_amount['value'] = '24.99'
+        with self.assertRaises(PaymentProviderError):
+            capture_paypal_order(order)
+        capture_amount.update(value='25.00', currency_code='USD')
+        with self.assertRaises(PaymentProviderError):
+            capture_paypal_order(order)
 
     @patch('store.views.capture_paypal_order')
     def test_paypal_return_captures_the_approved_order(self, capture_payment):
