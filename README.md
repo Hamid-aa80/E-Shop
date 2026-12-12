@@ -382,6 +382,7 @@ local development.
 `ALLOWED_HOSTS` permits only `e-shop-94afb17ebb6e.herokuapp.com` in production.
 Localhost addresses are also permitted when `DEBUG=true`. If the deployment
 hostname changes, update `ALLOWED_HOSTS` before deploying to the new host.
+Check the app's registered hostnames with `heroku domains -a e-shop`.
 
 Production deployment, including Heroku, requires secure settings, a production
 database, static and media hosting, and resolution of the issues above. Payment
@@ -496,6 +497,13 @@ git push origin main
 # Configure the Heroku remote if it is not already present:
 heroku git:remote -a e-shop
 git push heroku main
+```
+
+After pushing, check the release and application:
+
+```sh
+heroku releases -a e-shop
+curl -I https://e-shop-94afb17ebb6e.herokuapp.com/
 ```
 
 The GitHub and Heroku pushes are separate: deploying to Heroku does not update
