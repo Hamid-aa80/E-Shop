@@ -409,6 +409,20 @@ scheme and any port, but no path or trailing slash. The same-origin Heroku
 storefront does not require this setting. CORS is not a substitute for API
 authentication and authorization.
 
+To check the deployed policy, send a preflight request with an untrusted
+origin:
+
+```sh
+curl -i -X OPTIONS https://e-shop-94afb17ebb6e.herokuapp.com/api/cart/ \
+  -H 'Origin: https://untrusted.example' \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: authorization,content-type'
+```
+
+The response must not include `Access-Control-Allow-Origin`. To check a
+configured frontend, replace the example origin with its exact origin; the
+response should include `Access-Control-Allow-Origin` with that value.
+
 Configure the Stripe webhook endpoint `/api/payments/stripe/webhook/` to receive
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and
 `checkout.session.async_payment_failed`. Paid orders are reconciled by the
