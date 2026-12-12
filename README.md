@@ -227,10 +227,6 @@ Stripe credentials are server-side environment variables:
 `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Set them in local
 `backend/.env` or the hosting provider's config vars, never in frontend `VITE_`
 variables or committed files. `.env.example` contains empty placeholders.
-Historical orders may still display PayPal as their recorded payment method,
-but PayPal checkout, capture, and refund operations are no longer available.
-Their stored payment references are retained; paid historical PayPal orders
-cannot be cancelled automatically.
 
 The server calculates the order total from the cart. It creates a pending Stripe
 online order and clears the cart after successfully creating its provider
@@ -410,7 +406,7 @@ the actual changes.
 
 - Ensure generated store migrations are included in version control before
   deploying; a fresh checkout may otherwise need them generated locally.
-- Configure payment provider credentials before accepting online payments.
+- Configure Stripe credentials before accepting online payments.
 - Heroku's dyno filesystem is ephemeral and not shared across dynos. Uploaded
   product images need persistent media storage and appropriate serving
   configuration; adding files to a dyno is not a permanent solution.
@@ -422,9 +418,11 @@ local development.
 
 ### Current production deployment
 
-The API security hardening was deployed to `e-shop` on December 12, 2026
-(release 141, commit `68765c2`). Migration
-`store.0005_authenticationattempt` was applied successfully. Existing users
+The latest production release was deployed to `e-shop` on December 12, 2026
+(release 153, commit `3c27127`). Migration
+`store.0006_remove_paypal_payment_method` removed PayPal from available payment
+choices.
+Migration `store.0005_authenticationattempt` is also applied. Existing users
 must sign in again because refresh tokens issued before the authentication
 change are no longer accepted.
 
