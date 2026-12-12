@@ -79,7 +79,7 @@ Possible improvements, not currently implemented or guaranteed:
 
 - Add provider webhooks for PayPal payment reconciliation.
 - Add product search and filtering.
-- Improve cart authorization, validation, and error handling.
+- Improve cart validation and error handling.
 - Add automated frontend and end-to-end tests.
 
 ## UX design and wireframes
@@ -260,8 +260,8 @@ All routes below are prefixed with `/api/`. Cart and order routes require an
 | GET | `categories/` | List categories |
 | GET | `cart/` | Retrieve the current user's cart |
 | POST | `cart/add/` | Add an item |
-| POST | `cart/update/` | Change an item's quantity |
-| POST | `cart/remove/` | Remove an item |
+| POST | `cart/update/` | Change a quantity in the authenticated user's cart |
+| POST | `cart/remove/` | Remove an item from the authenticated user's cart |
 | POST | `orders/create/` | Create a cash-on-delivery or Stripe order from the cart |
 | GET | `orders/` | List the authenticated customer's order activity |
 | POST | `orders/<id>/cancel/` | Cancel the customer's order within 24 hours |
@@ -271,6 +271,8 @@ All routes below are prefixed with `/api/`. Cart and order routes require an
 | POST | `payments/stripe/webhook/` | Receive verified Stripe Checkout events |
 
 These are the defined routes, not a guarantee that every flow currently works.
+Cart update and removal return 404 for missing items and items owned by another
+customer.
 
 ## Database schema and ERD
 
@@ -364,8 +366,6 @@ the actual changes.
   than a boolean, which currently allows all origins. Configure an explicit
   allowlist before using a separate frontend origin in production.
 - Configure payment provider credentials before accepting online payments.
-- Cart update and removal endpoints do not restrict items to the requesting
-  user's cart. Do not expose this application to untrusted users.
 - Heroku's dyno filesystem is ephemeral and not shared across dynos. Uploaded
   product images need persistent media storage and appropriate serving
   configuration; adding files to a dyno is not a permanent solution.

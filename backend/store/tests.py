@@ -127,6 +127,65 @@ class RegistrationTests(TestCase):
         self.assertFalse(User.objects.filter(username='customer').exists())
 
 
+class CartAuthorizationTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='customer', password='test-password')
+        other_user = User.objects.create_user(username='other', password='test-password')
+        category = Category.objects.create(name='Home', slug='home')
+        product = Product.objects.create(category=category, name='Lamp', price='12.50')
+        self.item = CartItem.objects.create(
+            cart=Cart.objects.create(user=self.user), product=product, quantity=2,
+        )
+        self.other_item = CartItem.objects.create(
+            cart=Cart.objects.create(user=other_user), product=product, quantity=3,
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+
+    def test_customer_can_update_and_remove_own_item(self):
+        response = self.client.post('/api/cart/update/', {'item_id': self.item.id, 'quantity': 4})
+        self.assertEqual(response.status_code, 200)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.quantity, 4)
+
+        response = self.client.post('/api/cart/remove/', {'item_id': self.item.id})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(CartItem.objects.filter(id=self.item.id).exists())
+
+    def test_other_customers_item_cannot_be_updated_or_removed(self):
+        for quantity in (4, 0):
+            with self.subTest(quantity=quantity):
+                response = self.client.post('/api/cart/update/', {
+                    'item_id': self.other_item.id, 'quantity': quantity,
+                })
+                self.assertEqual(response.status_code, 404)
+                self.other_item.refresh_from_db()
+                self.assertEqual(self.other_item.quantity, 3)
+
+        response = self.client.post('/api/cart/remove/', {'item_id': self.other_item.id})
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(CartItem.objects.filter(id=self.other_item.id, quantity=3).exists())
+
+    def test_missing_items_are_not_found(self):
+        for endpoint in ('update', 'remove'):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(f'/api/cart/{endpoint}/', {
+                    'item_id': self.other_item.id + 1000, 'quantity': 2,
+                })
+                self.assertEqual(response.status_code, 404)
+
+    def test_anonymous_customers_cannot_modify_items(self):
+        self.client.force_authenticate(user=None)
+        for endpoint in ('update', 'remove'):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(f'/api/cart/{endpoint}/', {
+                    'item_id': self.item.id, 'quantity': 4,
+                })
+                self.assertEqual(response.status_code, 401)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.quantity, 2)
+
+
 class OrderWorkflowTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='customer', password='test-password')
