@@ -52,7 +52,7 @@ class DatabaseSettingsTests(SimpleTestCase):
         self.assertEqual(database['HOST'], 'localhost')
 
 
-class SecretKeySettingsTests(SimpleTestCase):
+class SecuritySettingsTests(SimpleTestCase):
     def load_settings(self, environment):
         settings_path = Path(__file__).resolve().parents[1] / 'backend' / 'settings.py'
         with patch.dict(os.environ, environment, clear=True), patch.object(Path, 'is_file', return_value=False):
@@ -66,6 +66,20 @@ class SecretKeySettingsTests(SimpleTestCase):
             with self.subTest(environment=environment):
                 with self.assertRaisesMessage(ImproperlyConfigured, 'SECRET_KEY must be set.'):
                     self.load_settings(environment)
+
+    def test_debug_defaults_to_false_and_can_be_enabled_for_development(self):
+        for value, expected in ((None, False), ('false', False), (' TRUE ', True)):
+            environment = {'SECRET_KEY': 'test-only-key'}
+            if value is not None:
+                environment['DEBUG'] = value
+            with self.subTest(value=value):
+                settings = self.load_settings(environment)
+                self.assertEqual(settings['DEBUG'], expected)
+                self.assertEqual('127.0.0.1' in settings['ALLOWED_HOSTS'], expected)
+
+    def test_invalid_debug_value_is_rejected(self):
+        with self.assertRaisesMessage(ImproperlyConfigured, 'DEBUG must be either true or false.'):
+            self.load_settings({'SECRET_KEY': 'test-only-key', 'DEBUG': 'yes'})
 
 
 class StorefrontTests(SimpleTestCase):

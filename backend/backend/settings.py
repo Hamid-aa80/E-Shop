@@ -42,7 +42,10 @@ if not SECRET_KEY:
     raise ImproperlyConfigured('SECRET_KEY must be set.')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+debug_setting = os.getenv('DEBUG', 'false').strip().lower()
+if debug_setting not in ('true', 'false'):
+    raise ImproperlyConfigured('DEBUG must be either true or false.')
+DEBUG = debug_setting == 'true'
 
 ALLOWED_HOSTS = ['.herokuapp.com']
 if DEBUG:

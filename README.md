@@ -146,7 +146,11 @@ DB_USER=your_database_user
 DB_PASSWORD=your_database_password
 DB_HOST=localhost
 DB_PORT=5432
+DEBUG=true
 ```
+
+`DEBUG=true` enables local debugging and localhost access. Debugging defaults to
+off; only `true` and `false` are accepted.
 
 Generate a unique local Django secret and append it to that file:
 
@@ -370,7 +374,6 @@ local development.
 
 ## Heroku deployment
 
-The current Django settings use `DEBUG=True`.
 Production deployment, including Heroku, requires secure settings, a production
 database, static and media hosting, and resolution of the issues above. Payment
 credentials must be configured on the server, never in `VITE_` variables or
@@ -384,6 +387,8 @@ Set `SECRET_KEY` to a unique, securely generated value in Heroku Config Vars
 before deploying. Django refuses to start if it is missing or empty. Rotating
 the key invalidates existing sessions, JWTs, password reset links, and other
 signed data. Do not retain the previously exposed key as a fallback.
+Leave `DEBUG` unset or set it to `false` in Heroku; never enable it in
+production.
 
 Configure the Stripe webhook endpoint `/api/payments/stripe/webhook/` to receive
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and
