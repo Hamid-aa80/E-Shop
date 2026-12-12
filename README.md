@@ -579,6 +579,19 @@ prefixed with `VITE_` are included in browser code and must not contain secrets.
 Removing an environment file from Git tracking does not remove it from existing
 Git history. Rotate any credentials that have been committed.
 
+On December 12, 2026, a review of reachable Git history found an exposed Django
+secret and local PostgreSQL password. The Heroku Django secret had already been
+rotated, and the exposed database password did not match Heroku's credentials.
+The local PostgreSQL password and `backend/.env` were updated; the old values
+remain in Git history. The scan covered text history but skipped binary and
+large files, so it is not exhaustive.
+
+On the reviewed development machine, a local PostgreSQL connection still
+succeeded with the old password despite the role's password being changed.
+Review the local `pg_hba.conf` authentication rules and coordinate changes
+with anyone sharing that PostgreSQL instance; a successful connection alone
+does not prove password authentication is enforced.
+
 ## Troubleshooting
 
 - **Product API returns HTTP 500:** Check `heroku logs --tail -a e-shop`, confirm
