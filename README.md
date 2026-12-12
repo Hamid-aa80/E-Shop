@@ -412,6 +412,14 @@ local development.
 
 ## Heroku deployment
 
+### Current production deployment
+
+The API security hardening was deployed to `e-shop` on December 12, 2026
+(release 141, commit `68765c2`). Migration
+`store.0005_authenticationattempt` was applied successfully. Existing users
+must sign in again because refresh tokens issued before the authentication
+change are no longer accepted.
+
 `ALLOWED_HOSTS` permits only `e-shop-94afb17ebb6e.herokuapp.com` in production.
 Localhost addresses are also permitted when `DEBUG=true`. If the deployment
 hostname changes, update `ALLOWED_HOSTS` before deploying to the new host.
