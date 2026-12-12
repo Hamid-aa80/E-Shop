@@ -271,8 +271,13 @@ All routes below are prefixed with `/api/`. Cart and order routes require an
 | POST | `payments/stripe/webhook/` | Receive verified Stripe Checkout events |
 
 These are the defined routes, not a guarantee that every flow currently works.
-Cart update and removal return 404 for missing items and items owned by another
-customer.
+
+For cart changes, use the cart item's `id` from `GET /api/cart/` (not the
+product ID). Send JSON with `{"item_id": 1, "quantity": 2}` to `cart/update/`,
+or `{"item_id": 1}` to `cart/remove/`. Both operations require authentication
+and return 404 for missing items or items owned by another customer. Currently,
+updating a quantity below 1 deletes the item and returns a 400 response; use
+the removal endpoint to remove an item explicitly.
 
 ## Database schema and ERD
 
@@ -318,8 +323,8 @@ python manage.py test store
 
 Django's test runner uses a separate test database; the PostgreSQL user needs
 permission to create it. Tests cover storefront routes, registration, checkout
-order creation, mocked provider checkout/confirmation, customer-scoped order
-history, and the 24-hour cancellation and refund paths.
+order creation, cart ownership checks, mocked provider checkout/confirmation,
+customer-scoped order history, and the 24-hour cancellation and refund paths.
 Stripe tests also cover rejected PayPal orders, session failures that preserve
 the cart, and signed webhook handling for delayed payment outcomes.
 
