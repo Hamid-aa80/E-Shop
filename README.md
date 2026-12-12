@@ -148,6 +148,12 @@ DB_HOST=localhost
 DB_PORT=5432
 ```
 
+Generate a unique local Django secret and append it to that file:
+
+```sh
+python -c "from django.core.management.utils import get_random_secret_key; print('SECRET_KEY=' + get_random_secret_key())" >> backend/.env
+```
+
 The backend reads this file locally; existing environment variables take
 precedence. Apply the migrations and start the server. If store migrations are
 missing, run `python manage.py makemigrations store` from the `backend`
@@ -364,7 +370,7 @@ local development.
 
 ## Heroku deployment
 
-The current Django settings use a hardcoded development secret and `DEBUG=True`.
+The current Django settings use `DEBUG=True`.
 Production deployment, including Heroku, requires secure settings, a production
 database, static and media hosting, and resolution of the issues above. Payment
 credentials must be configured on the server, never in `VITE_` variables or
@@ -373,6 +379,11 @@ needed for Checkout and refunds, and `STRIPE_WEBHOOK_SECRET` to the webhook
 signing secret. Use the platform's secrets store, or server environment
 variables if no secrets store is available. Both are required for new Stripe
 orders. Use separate Stripe sandbox and production credentials.
+
+Set `SECRET_KEY` to a unique, securely generated value in Heroku Config Vars
+before deploying. Django refuses to start if it is missing or empty. Rotating
+the key invalidates existing sessions, JWTs, password reset links, and other
+signed data. Do not retain the previously exposed key as a fallback.
 
 Configure the Stripe webhook endpoint `/api/payments/stripe/webhook/` to receive
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and

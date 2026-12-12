@@ -37,7 +37,9 @@ if env_file.is_file():
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-56tvw(9#d8rhdp0f+rh8w@vh*be94nb5y!p!1)@9spwo$o44=h'
+SECRET_KEY = os.getenv('SECRET_KEY', '')
+if not SECRET_KEY:
+    raise ImproperlyConfigured('SECRET_KEY must be set.')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True

@@ -21,6 +21,7 @@ from .payments import PaymentProviderError, create_stripe_checkout
 class DatabaseSettingsTests(SimpleTestCase):
     def load_database(self, environment):
         settings_path = Path(__file__).resolve().parents[1] / 'backend' / 'settings.py'
+        environment = {'SECRET_KEY': 'test-only-key', **environment}
         with patch.dict(os.environ, environment, clear=True), patch.object(Path, 'is_file', return_value=False):
             return runpy.run_path(str(settings_path))['DATABASES']['default']
 
@@ -49,6 +50,22 @@ class DatabaseSettingsTests(SimpleTestCase):
         self.assertEqual(database['NAME'], 'local')
         self.assertEqual(database['USER'], 'local_user')
         self.assertEqual(database['HOST'], 'localhost')
+
+
+class SecretKeySettingsTests(SimpleTestCase):
+    def load_settings(self, environment):
+        settings_path = Path(__file__).resolve().parents[1] / 'backend' / 'settings.py'
+        with patch.dict(os.environ, environment, clear=True), patch.object(Path, 'is_file', return_value=False):
+            return runpy.run_path(str(settings_path))
+
+    def test_secret_key_comes_from_environment(self):
+        self.assertEqual(self.load_settings({'SECRET_KEY': 'test-only-key'})['SECRET_KEY'], 'test-only-key')
+
+    def test_missing_or_empty_secret_key_is_rejected(self):
+        for environment in ({}, {'SECRET_KEY': ''}):
+            with self.subTest(environment=environment):
+                with self.assertRaisesMessage(ImproperlyConfigured, 'SECRET_KEY must be set.'):
+                    self.load_settings(environment)
 
 
 class StorefrontTests(SimpleTestCase):
