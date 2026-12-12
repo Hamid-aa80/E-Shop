@@ -47,11 +47,6 @@ function OrderHistoryPage() {
             `${BASEURL}/api/orders/${orderId}/payment/stripe/confirm/?session_id=${encodeURIComponent(sessionId)}`,
             { method: "POST" },
           );
-        } else if (payment === "paypal") {
-          response = await authFetch(
-            `${BASEURL}/api/orders/${orderId}/payment/paypal/capture/`,
-            { method: "POST" },
-          );
         } else {
           await loadOrders();
           return;
@@ -176,7 +171,7 @@ function OrderHistoryPage() {
                       ? "Cash on delivery"
                       : order.payment_method === "CreditCard"
                         ? "Stripe"
-                        : "PayPal"}
+                        : order.payment_method}
                     {" — "}
                     {order.payment_status === "paid"
                       ? "Paid"

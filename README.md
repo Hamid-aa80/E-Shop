@@ -77,7 +77,6 @@ Responsive layouts use Tailwind utility classes.
 
 Possible improvements, not currently implemented or guaranteed:
 
-- Add provider webhooks for PayPal payment reconciliation.
 - Add product search and filtering.
 - Improve cart validation and error handling.
 - Add automated frontend and end-to-end tests.
@@ -219,22 +218,19 @@ npm run preview
 
 ### Checkout and payments
 
-At checkout, customers enter their delivery details and choose cash on delivery,
-Stripe Checkout, or PayPal. Cash orders are payable on delivery. Stripe and
-PayPal redirect the customer to their hosted checkout pages; Stripe payment
-options are managed in the Stripe Dashboard. The server captures PayPal payment
-after the customer approves and returns to the storefront.
+At checkout, customers enter their delivery details and choose cash on delivery
+or Stripe Checkout. Cash orders are payable on delivery. Stripe redirects the
+customer to its hosted checkout page; available payment options are managed in
+the Stripe Dashboard.
 
 Stripe credentials are server-side environment variables:
-`STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. PayPal checkout, capture, and
-refund paths use `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET`;
-`PAYPAL_API_BASE_URL` is optional and defaults to PayPal's sandbox API. For
-production PayPal API calls, configure the live endpoint
-`https://api-m.paypal.com` and live credentials. Only the official PayPal
-sandbox and live HTTPS API endpoints are accepted.
-Set these in local `backend/.env` or the hosting provider's config vars, never
-in frontend `VITE_` variables or committed files. `.env.example` contains only
-empty placeholders and the sandbox endpoint.
+`STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Set them in local
+`backend/.env` or the hosting provider's config vars, never in frontend `VITE_`
+variables or committed files. `.env.example` contains empty placeholders.
+Historical orders may still display PayPal as their recorded payment method,
+but PayPal checkout, capture, and refund operations are no longer available.
+Their stored payment references are retained; paid historical PayPal orders
+cannot be cancelled automatically.
 
 The server calculates the order total from the cart. It creates a pending Stripe
 online order and clears the cart after successfully creating its provider
@@ -259,13 +255,6 @@ For local Stripe sandbox testing:
    and restart Django so Stripe returns customers to the storefront.
 5. Place a sandbox order and check its payment status in order history. Keep
    the listener running to receive webhook events.
-
-For local PayPal sandbox testing, set `PAYPAL_CLIENT_ID` and
-`PAYPAL_CLIENT_SECRET` from a PayPal sandbox REST app in `backend/.env`; leave
-`PAYPAL_API_BASE_URL` at its sandbox default. Choose PayPal at checkout, approve
-the payment using a PayPal sandbox buyer account, and return to the storefront.
-The order should show as paid only after the backend successfully captures the
-approved PayPal order.
 
 ## API routes
 
@@ -295,7 +284,6 @@ using an `Authorization: Bearer <access-token>` header.
 | GET | `orders/` | List the authenticated customer's order activity |
 | POST | `orders/<id>/cancel/` | Cancel the customer's order within 24 hours |
 | GET/POST | `orders/<id>/payment/stripe/confirm/` | Verify a Stripe Checkout payment |
-| POST | `orders/<id>/payment/paypal/capture/` | Capture an approved historical PayPal payment |
 | GET | `payments/configuration/` | Report which online payment settings are incomplete |
 | POST | `payments/stripe/webhook/` | Receive verified Stripe Checkout events |
 
@@ -380,17 +368,8 @@ Django's test runner uses a separate test database; the PostgreSQL user needs
 permission to create it. Tests cover storefront routes, registration, checkout
 order creation, cart ownership checks, mocked provider checkout/confirmation,
 customer-scoped order history, and the 24-hour cancellation and refund paths.
-Payment tests also cover provider failures preserving the cart, PayPal order
-creation using the server-calculated total, capture amount and currency checks,
-and signed Stripe webhook handling for delayed payment outcomes.
-
-On December 12, 2026, `python manage.py test store.tests.OrderWorkflowTests`
-passed all 22 tests. These cover Stripe Checkout request creation and signed
-webhook payment transitions, plus PayPal checkout and capture flows with
-provider calls mocked. This is automated integration-flow evidence, not a live
-payment: the tests do not contact Stripe or PayPal or move funds. Follow the
-sandbox steps above for real provider testing before configuring live
-credentials.
+Payment tests also cover Stripe checkout failures preserving the cart and
+signed webhook handling for delayed payment outcomes.
 
 Database configuration tests also cover `DATABASE_URL` precedence, rejection
 of an empty URL, and the individual `DB_*` settings fallback.
@@ -512,7 +491,6 @@ verified webhook even if the customer never returns to the site. Configure
 `FRONTEND_URL` to the storefront origin when it differs from Django (for example
 the Vite development server); otherwise it defaults to the server's own origin.
 Payments are charged in GBP (override with `PAYMENT_CURRENCY`). Historical
-PayPal orders retain their existing reconciliation and refund paths.
 Do not fulfill a Stripe order unless its payment status is `paid`.
 
 Product images: Heroku's filesystem is ephemeral, so set `CLOUDINARY_URL`

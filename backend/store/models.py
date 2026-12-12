@@ -33,7 +33,6 @@ class Order(models.Model):
     class PaymentMethod(models.TextChoices):
         CASH_ON_DELIVERY = 'COD', 'Cash on delivery'
         CARD = 'CreditCard', 'Credit or debit card'
-        PAYPAL = 'PayPal', 'PayPal'
 
     class PaymentStatus(models.TextChoices):
         PENDING = 'pending', 'Pending'

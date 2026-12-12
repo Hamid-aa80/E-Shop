@@ -26,13 +26,10 @@ from .serializers import CategorySerializer, ProductSerializer, CartSerializer, 
 from .payments import (
     PaymentConfigurationError,
     PaymentProviderError,
-    capture_paypal_order,
-    create_paypal_checkout,
     create_stripe_checkout,
     expire_stripe_checkout,
     get_stripe_checkout,
     payment_configuration_status,
-    refund_paypal_order,
     refund_stripe_order,
     verify_stripe_webhook,
 )
@@ -144,12 +141,6 @@ def create_order(request):
                 order.payment_reference = session['id']
                 order.save(update_fields=['payment_reference'])
                 checkout_url = session['url']
-            elif order.payment_method == Order.PaymentMethod.PAYPAL:
-                return_base_url = settings.FRONTEND_URL or request.build_absolute_uri('/')
-                session = create_paypal_checkout(order, return_base_url)
-                order.payment_reference = session['id']
-                order.save(update_fields=['payment_reference'])
-                checkout_url = session['url']
             CartItem.objects.filter(id__in=[item.id for item in items], cart=cart).delete()
     except (PaymentConfigurationError, PaymentProviderError) as error:
         return Response({'error': str(error)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
@@ -207,8 +198,6 @@ def cancel_order(request, pk):
             try:
                 if order.payment_method == Order.PaymentMethod.CARD:
                     refund_stripe_order(order)
-                elif order.payment_method == Order.PaymentMethod.PAYPAL:
-                    refund_paypal_order(order)
                 else:
                     return Response(
                         {'error': 'This paid order cannot be refunded automatically.'},
@@ -287,32 +276,6 @@ def confirm_stripe_payment(request, pk):
         if session.get('payment_status') == 'paid' and order.payment_status != Order.PaymentStatus.PAID:
             order.payment_status = Order.PaymentStatus.PAID
             order.save(update_fields=['payment_status'])
-    return Response(OrderHistorySerializer(order).data)
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def capture_paypal_payment(request, pk):
-    with transaction.atomic():
-        order = get_object_or_404(
-            Order.objects.select_for_update(),
-            pk=pk,
-            user=request.user,
-        )
-        if order.payment_method != Order.PaymentMethod.PAYPAL:
-            return Response({'error': 'PayPal order not found.'}, status=status.HTTP_404_NOT_FOUND)
-        if order.payment_status == Order.PaymentStatus.PAID:
-            return Response(OrderHistorySerializer(order).data)
-        if order.status != Order.Status.PLACED:
-            return Response({'error': 'This order cannot be paid.'}, status=status.HTTP_409_CONFLICT)
-
-        try:
-            capture_id = capture_paypal_order(order)
-        except (PaymentConfigurationError, PaymentProviderError) as error:
-            return Response({'error': str(error)}, status=status.HTTP_502_BAD_GATEWAY)
-        order.payment_capture_reference = capture_id
-        order.payment_status = Order.PaymentStatus.PAID
-        order.save(update_fields=['payment_capture_reference', 'payment_status'])
     return Response(OrderHistorySerializer(order).data)
 
 
