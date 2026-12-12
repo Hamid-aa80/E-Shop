@@ -379,6 +379,10 @@ local development.
 
 ## Heroku deployment
 
+`ALLOWED_HOSTS` permits only `e-shop-94afb17ebb6e.herokuapp.com` in production.
+Localhost addresses are also permitted when `DEBUG=true`. If the deployment
+hostname changes, update `ALLOWED_HOSTS` before deploying to the new host.
+
 Production deployment, including Heroku, requires secure settings, a production
 database, static and media hosting, and resolution of the issues above. Payment
 credentials must be configured on the server, never in `VITE_` variables or

@@ -81,6 +81,23 @@ class SecuritySettingsTests(SimpleTestCase):
         with self.assertRaisesMessage(ImproperlyConfigured, 'DEBUG must be either true or false.'):
             self.load_settings({'SECRET_KEY': 'test-only-key', 'DEBUG': 'yes'})
 
+    def test_only_deployed_hostname_is_allowed_in_production(self):
+        settings = self.load_settings({'SECRET_KEY': 'test-only-key'})
+        with override_settings(DEBUG=False, ALLOWED_HOSTS=settings['ALLOWED_HOSTS']):
+            response = self.client.get('/api/cart/', HTTP_HOST='e-shop-94afb17ebb6e.herokuapp.com')
+            self.assertEqual(response.status_code, 401)
+            for host in ('other-app.herokuapp.com', 'localhost', '127.0.0.1'):
+                with self.subTest(host=host), self.assertLogs('django.security.DisallowedHost', level='ERROR'):
+                    response = self.client.get('/api/cart/', HTTP_HOST=host)
+                    self.assertEqual(response.status_code, 400)
+
+    def test_localhost_is_allowed_in_debug_mode(self):
+        settings = self.load_settings({'SECRET_KEY': 'test-only-key', 'DEBUG': 'true'})
+        with override_settings(DEBUG=True, ALLOWED_HOSTS=settings['ALLOWED_HOSTS']):
+            for host in ('localhost:8000', '127.0.0.1:8000', '[::1]:8000'):
+                with self.subTest(host=host):
+                    self.assertEqual(self.client.get('/api/cart/', HTTP_HOST=host).status_code, 401)
+
     def test_cors_preflight_only_allows_configured_origins(self):
         for configured, allowed in (
             ('', []),

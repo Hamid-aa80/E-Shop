@@ -47,7 +47,7 @@ if debug_setting not in ('true', 'false'):
     raise ImproperlyConfigured('DEBUG must be either true or false.')
 DEBUG = debug_setting == 'true'
 
-ALLOWED_HOSTS = ['.herokuapp.com']
+ALLOWED_HOSTS = ['e-shop-94afb17ebb6e.herokuapp.com']
 if DEBUG:
     ALLOWED_HOSTS += ['.localhost', '127.0.0.1', '[::1]']
 
