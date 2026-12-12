@@ -1,6 +1,8 @@
 import re
 
 from django.utils import timezone
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from datetime import timedelta
 from rest_framework import serializers
 from .models import Category, Product, Cart, CartItem, Order, OrderItem
@@ -112,6 +114,11 @@ class RegisterSerializer(serializers.ModelSerializer):
     def validate(self, data):
         if data['password'] != data['password2']:
             raise serializers.ValidationError("Passwords do not match.")
+        user = User(username=data['username'], email=data.get('email', ''))
+        try:
+            validate_password(data['password'], user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'password': exc.messages}) from exc
         return data
 
     def create(self, validated_data):

@@ -177,6 +177,26 @@ class RegistrationTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(User.objects.filter(username='customer').exists())
 
+    def test_registration_rejects_passwords_failing_configured_validators(self):
+        cases = (
+            ('shopperone', 'customer@example.com', 'xY7!', 'too short'),
+            ('shoppertwo', 'customer@example.com', 'password', 'too common'),
+            ('shopperthree', 'customer@example.com', '9864352901', 'entirely numeric'),
+            ('shopperfour', 'customer@example.com', 'shopperfour', 'too similar'),
+            ('shopperfive', 'lovelyperson@example.com', 'lovelyperson', 'too similar'),
+        )
+        for username, email, password, expected in cases:
+            with self.subTest(password=password):
+                response = self.client.post('/api/register/', {
+                    'username': username,
+                    'email': email,
+                    'password': password,
+                    'password2': password,
+                })
+                self.assertEqual(response.status_code, 400)
+                self.assertTrue(any(expected in message for message in response.data['password']))
+                self.assertFalse(User.objects.filter(username=username).exists())
+
 
 class CartAuthorizationTests(TestCase):
     def setUp(self):

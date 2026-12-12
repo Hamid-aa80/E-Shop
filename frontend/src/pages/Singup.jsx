@@ -27,7 +27,7 @@ function Signup() {
         setMsg("Account created.Redirecting to login...");
         setTimeout(() => navigate("/login"), 1200);
       } else {
-        setMsg(data.username || data.password || JSON.stringify(data));
+        setMsg(Object.values(data).flat().join(" ") || "Signup failed");
       }
     } catch (error) {
       setMsg("Signup failed");
